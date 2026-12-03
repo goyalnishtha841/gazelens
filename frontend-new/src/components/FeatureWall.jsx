@@ -54,7 +54,7 @@ const FEATURES = [
     visual: (
       <div className="flex items-center gap-2 rounded-full border border-border bg-bg p-1.5 pl-4 text-[14px]">
         <span className="min-w-0 flex-1 truncate text-text-secondary">your-website.com</span>
-        <span className="rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-[#0A0E14]">Test</span>
+        <span className="rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-[#050507]">Test</span>
       </div>
     ),
   },
@@ -96,7 +96,7 @@ const FEATURES = [
     text: "Watch a dot follow your eyes while you test, so you know it's working.",
     visual: (
       <div className="relative h-16 overflow-hidden rounded-[12px] border border-border bg-bg">
-        <span className="absolute left-[30%] top-1/2 -translate-y-1/2 animate-pulse text-accent drop-shadow-[0_0_10px_rgb(var(--color-accent)/0.7)]"><IrisMark size={28} /></span>
+        <span className="absolute left-[30%] top-1/2 -translate-y-1/2 animate-pulse text-accent"><IrisMark size={28} /></span>
         <span className="absolute left-[12%] top-[35%] h-1.5 w-1.5 rounded-full bg-accent/30" />
         <span className="absolute left-[20%] top-[55%] h-1.5 w-1.5 rounded-full bg-accent/50" />
       </div>
@@ -119,7 +119,7 @@ const FEATURES = [
 
 function FeatureCard({ f }) {
   return (
-    <div className="rounded-[20px] border border-border bg-surface p-6 shadow-[0_20px_50px_-30px_rgba(0,0,0,0.6)]">
+    <div className="rounded-[20px] border border-border bg-surface p-6 shadow-[0_20px_50px_-30px_rgba(0,0,0,0.22)]">
       <div className="flex items-center gap-3">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] ${TONE[f.tone]}`}>{f.icon}</span>
         <h3 className="text-[18px] font-semibold tracking-tight text-text-primary">{f.title}</h3>

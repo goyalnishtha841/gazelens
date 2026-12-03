@@ -56,8 +56,17 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  // Account settings: a renamed user, or a new token after a password change
+  // (the server signs out every older token, this device's included).
+  const updateUser = useCallback((u) => setUser(u), []);
+  const replaceSession = useCallback((accessToken, u) => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+    setUser(u);
+    setToken(accessToken);
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, error, setError, login, signup, loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, error, setError, login, signup, loginWithGoogle, logout, updateUser, replaceSession }}>
       {children}
     </AuthContext.Provider>
   );

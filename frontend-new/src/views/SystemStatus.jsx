@@ -18,7 +18,7 @@ const PIPELINE_STAGES = [
 function StatusRow({ label, value, tone }) {
   const toneClass = tone === "good" ? "text-accent" : tone === "bad" ? "text-coral" : "text-text-primary";
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-white/10 py-3.5 last:border-0">
+    <div className="flex items-center justify-between gap-4 border-b border-border py-3.5 last:border-0">
       <span className="text-[15px] text-text-secondary">{label}</span>
       <span className={`flex items-center gap-2 text-[15px] font-medium ${toneClass}`}>
         {tone && <span className="h-2 w-2 rounded-full bg-current" />}
@@ -28,7 +28,7 @@ function StatusRow({ label, value, tone }) {
   );
 }
 
-const panel = "rounded-[22px] border border-white/10 bg-surface/60 p-6 backdrop-blur sm:p-7";
+const panel = "rounded-[22px] border border-border bg-surface/60 p-6 backdrop-blur sm:p-7";
 
 export default function SystemStatus({ hasCalibration, onNavigate }) {
   const [health, setHealth] = useState(null);
@@ -96,7 +96,7 @@ export default function SystemStatus({ hasCalibration, onNavigate }) {
           </p>
           <button
             onClick={() => onNavigate?.("calibration")}
-            className="mt-5 h-11 w-full rounded-full border border-white/10 text-[15px] font-medium text-text-primary transition-colors hover:border-accent/50 hover:text-accent"
+            className="mt-5 h-11 w-full rounded-full border border-border text-[15px] font-medium text-text-primary transition-colors hover:border-accent/50 hover:text-accent"
           >
             {hasCalibration ? "Redo the setup" : "Set up now"}
           </button>
@@ -110,7 +110,7 @@ export default function SystemStatus({ hasCalibration, onNavigate }) {
           <div aria-hidden="true" className="absolute bottom-6 left-[27px] top-6 w-px bg-gradient-to-b from-accent/60 via-cool/40 to-transparent" />
           {PIPELINE_STAGES.map((stage, i) => (
             <StaggerItem key={stage.name}>
-              <div className="relative flex items-start gap-5 rounded-[20px] border border-white/10 bg-surface/60 p-5 backdrop-blur">
+              <div className="relative flex items-start gap-5 rounded-[20px] border border-border bg-surface/60 p-5 backdrop-blur">
                 <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-[15px] font-semibold text-accent ring-4 ring-bg">
                   {i + 1}
                 </span>

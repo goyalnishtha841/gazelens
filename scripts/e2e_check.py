@@ -48,6 +48,7 @@ import base64
 import json
 import os
 import random
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -155,8 +156,13 @@ class Stack:
         if not (web_dir / "node_modules").exists():
             raise SystemExit("--web needs `npm install` in frontend-new first")
         log = open(self.tmp / "web.log", "ab")
+        # Vite's own entry script under node, not `npx vite`: on Windows npx is
+        # a .cmd wrapper Popen can't launch without a shell, and terminating the
+        # wrapper would leave the real Vite process running.
+        node = shutil.which("node") or "node"
         self.web = subprocess.Popen(
-            ["npx", "vite", "--port", str(self.web_port), "--strictPort"],
+            [node, str(web_dir / "node_modules" / "vite" / "bin" / "vite.js"),
+             "--port", str(self.web_port), "--strictPort"],
             cwd=web_dir, env=dict(os.environ, VITE_PROXY_TARGET=self.api_url),
             stdout=log, stderr=subprocess.STDOUT,
         )
@@ -444,8 +450,8 @@ def run_checks(stack: Stack, frame_b64, args):
         labels = rep["pipeline_result"].get("element_labels") or {}
         check("report uses the names drawn on the image",
               labels.get("buy_now") == "Buy now" and labels.get("reviews") == "Reviews", str(labels))
-        check("report says the boxes were drawn by the tester",
-              any("drawn by the tester" in w for w in rep.get("warnings") or []), str(rep.get("warnings")))
+        check("report says the boxes were confirmed by the tester",
+              any("confirmed by the tester" in w for w in rep.get("warnings") or []), str(rep.get("warnings")))
         heat = c.get(f"/api/sessions/{sid}/heatmap", headers=A).content
         hw, hh = _struct.unpack(">II", heat[16:24])
         check(f"heatmap drawn over the tall uploaded image ({hw}x{hh})", hh > 1.5 * hw)
@@ -479,14 +485,26 @@ def run_checks(stack: Stack, frame_b64, args):
                  {"mode": "url", "target_url": "https://example.com", "label": "e2e example.com"},
                  look_at_all, expect_issues=False)
 
+        # The web app's path: preview the page first, then start the test with
+        # the preview's capture_id, so the boxes are those of the screenshot
+        # the participant actually looks at (example.com above covers the
+        # capture-at-start path).
+        section("website preview -> test reuses the same capture")
+        pv = c.post("/api/render/capture", headers=A, json={"url": "https://www.wikipedia.org"})
+        preview = pv.json() if pv.status_code == 200 else {}
+        check("preview captured with a capture_id", bool(preview.get("capture_id")), pv.text[:200])
+
         def skip_key_elements(sid):
             layout = layout_of(sid)
             check(f"Chromium captured the page and detected elements ({len(layout)})", len(layout) >= 5)
+            check("the test is scored against the previewed boxes, not a second capture",
+                  set(layout) == set(preview.get("layout") or {}))
             high = {k for k, v in layout.items() if v.get("importance") == "high"}
             return fixation_stream([v["bbox"] for k, v in layout.items() if k not in high][:3], secs_each=3)
 
         run_flow("full flow: richer live website (https://www.wikipedia.org), key elements skipped",
-                 {"mode": "url", "target_url": "https://www.wikipedia.org", "label": "e2e wikipedia"},
+                 {"mode": "url", "target_url": "https://www.wikipedia.org", "label": "e2e wikipedia",
+                  "capture_id": preview.get("capture_id")},
                  skip_key_elements)
 
     # ------------------------------------------------------------ URL safety

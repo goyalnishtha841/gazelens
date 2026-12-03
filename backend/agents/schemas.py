@@ -79,6 +79,9 @@ class UXIssue:
     # critic rule as the narrative -- cleared if its numbers don't re-derive.
     explanation: Optional[str] = None
     explanation_claims: List[dict] = field(default_factory=list)
+    # "rules" (Agents 1-2) or "agent" (found by the investigator, Agent 5,
+    # and accepted by the critic).
+    source: str = "rules"
 
 
 @dataclass
@@ -87,7 +90,7 @@ class Recommendation:
     recommendation: str
     linked_issue: str
     element_id: str
-    source: str = "rules"     # "rules" | "llm"
+    source: str = "rules"     # "rules" | "llm" | "agent"
     claims: List[dict] = field(default_factory=list)  # {element_id, metric, value}, LLM only
 
 

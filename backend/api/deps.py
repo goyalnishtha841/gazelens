@@ -14,6 +14,7 @@ trained from them (keyed by the same id) get the same treatment through
 `owned_calibration()` / `owned_calibration_ids()`.
 """
 
+from datetime import timezone
 from typing import Optional, Set
 
 from fastapi import Depends, HTTPException, status
@@ -23,7 +24,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from .db import get_db
 from .models import Session as SessionModel, User
-from .security import decode_access_token
+from .security import decode_access_token_claims
 
 # auto_error=False so a missing header produces our own 401 with a useful
 # message, rather than FastAPI's bare "Not authenticated".
@@ -43,9 +44,10 @@ def get_current_user(
     if not token:
         raise _UNAUTHENTICATED
 
-    user_id = decode_access_token(token)
-    if user_id is None:
+    claims = decode_access_token_claims(token)
+    if claims is None:
         raise _UNAUTHENTICATED
+    user_id, issued_at = claims
 
     user = db.get(User, user_id)
     if user is None:
@@ -53,6 +55,15 @@ def get_current_user(
         # a distinct error here would confirm to a holder of an old token
         # that the account once existed.
         raise _UNAUTHENTICATED
+    if user.tokens_valid_after is not None:
+        # Signed out by a password change. Whole seconds on both sides: JWT
+        # iat has no fraction, and the token issued alongside the change
+        # carries the same second as tokens_valid_after.
+        cutoff = user.tokens_valid_after
+        if cutoff.tzinfo is None:           # SQLite hands it back naive (UTC)
+            cutoff = cutoff.replace(tzinfo=timezone.utc)
+        if issued_at is None or issued_at < int(cutoff.timestamp()):
+            raise _UNAUTHENTICATED
     return user
 
 

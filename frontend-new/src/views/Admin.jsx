@@ -13,7 +13,7 @@ import { pageName } from "../lib/sessionData.js";
  */
 
 const STATUS = {
-  created: { label: "Not started", cls: "bg-white/[0.06] text-text-secondary" },
+  created: { label: "Not started", cls: "bg-text-primary/[0.05] text-text-secondary" },
   calibrated: { label: "Ready", cls: "bg-cool/15 text-cool" },
   recording: { label: "Recording", cls: "bg-amber/15 text-amber" },
   processing: { label: "Building report", cls: "bg-amber/15 text-amber" },
@@ -22,7 +22,7 @@ const STATUS = {
 };
 
 const STATUS_DOT = {
-  created: "bg-white/30", calibrated: "bg-cool", recording: "bg-amber",
+  created: "bg-text-primary/25", calibrated: "bg-cool", recording: "bg-amber",
   processing: "bg-amber", complete: "bg-accent", failed: "bg-coral",
 };
 
@@ -47,7 +47,7 @@ function dateTime(iso) {
   return iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
 }
 
-const btn = "rounded-full bg-accent font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)] disabled:opacity-60";
+const btn = "rounded-full bg-accent font-semibold text-[#050507] transition-shadow hover:brightness-110 disabled:opacity-60";
 
 export default function Admin() {
   const [token, setToken] = useState(getAdminToken);
@@ -97,7 +97,7 @@ function Gate({ onSignIn }) {
         onSubmit={submit}
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-[400px] rounded-[26px] border border-white/10 bg-surface/70 p-8 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+        className="w-full max-w-[400px] rounded-[26px] border border-border bg-surface/70 p-8 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.35)] backdrop-blur-xl"
       >
         <div className="flex items-center justify-between">
           <Wordmark large />
@@ -112,7 +112,7 @@ function Gate({ onSignIn }) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Admin password"
-          className="mt-6 h-12 w-full rounded-[14px] border border-white/10 bg-bg/60 px-4 text-[15px] outline-none transition-all placeholder:text-text-secondary/60 focus:border-accent/70 focus:ring-4 focus:ring-accent/15"
+          className="mt-6 h-12 w-full rounded-[14px] border border-border bg-bg/60 px-4 text-[15px] outline-none transition-all placeholder:text-text-secondary/60 focus:border-accent/70 focus:ring-4 focus:ring-accent/15"
         />
         {error && <div className="mt-4 rounded-[14px] border border-coral/40 bg-coral/10 px-4 py-3 text-[14px]">{error}</div>}
         <button type="submit" disabled={busy || !password} className={`mt-5 h-12 w-full text-[15px] ${btn}`}>
@@ -163,7 +163,7 @@ function Dashboard({ token, onSignOut }) {
         </div>
         <div className="flex items-center gap-2">
           {data && <span className="hidden text-[13px] text-text-secondary sm:inline">Updated {ago(data.generated_at)}</span>}
-          <button onClick={load} disabled={loading} className="rounded-full border border-white/10 px-4 py-2 text-[14px] text-text-primary transition-colors hover:border-accent/50 hover:text-accent disabled:opacity-50">
+          <button onClick={load} disabled={loading} className="rounded-full border border-border px-4 py-2 text-[14px] text-text-primary transition-colors hover:border-accent/50 hover:text-accent disabled:opacity-50">
             {loading ? "Refreshing…" : "Refresh"}
           </button>
           <button onClick={onSignOut} className="rounded-full px-4 py-2 text-[14px] text-text-secondary transition-colors hover:text-text-primary">Sign out</button>
@@ -203,8 +203,8 @@ function Dashboard({ token, onSignOut }) {
           </div>
 
           <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
-            <div className="overflow-hidden rounded-[22px] border border-white/10 bg-surface/60 backdrop-blur">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-5">
+            <div className="overflow-hidden rounded-[22px] border border-border bg-surface/60 backdrop-blur">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
                 <div>
                   <h2 className="text-[19px] font-semibold">All users</h2>
                   <p className="text-[13px] text-text-secondary">{users.length} of {data.users.length} · most recently active first</p>
@@ -213,7 +213,7 @@ function Dashboard({ token, onSignOut }) {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search by email"
-                  className="h-10 w-full rounded-full border border-white/10 bg-bg/60 px-4 text-[14px] outline-none focus:border-accent/70 sm:w-60"
+                  className="h-10 w-full rounded-full border border-border bg-bg/60 px-4 text-[14px] outline-none focus:border-accent/70 sm:w-60"
                 />
               </div>
               <div className="overflow-x-auto">
@@ -227,7 +227,7 @@ function Dashboard({ token, onSignOut }) {
                   </thead>
                   <tbody>
                     {users.map((u) => (
-                      <tr key={u.id} onClick={() => setOpenUser(u)} className="cursor-pointer border-t border-white/[0.06] transition-colors hover:bg-white/[0.03]">
+                      <tr key={u.id} onClick={() => setOpenUser(u)} className="cursor-pointer border-t border-border transition-colors hover:bg-text-primary/[0.06]">
                         <td className="px-4 py-3.5">
                           <div className="max-w-[200px] truncate font-medium text-text-primary" title={u.email}>{u.email}</div>
                           <div className="text-[12px] text-text-secondary">joined {ago(u.joined_at)}</div>
@@ -241,7 +241,7 @@ function Dashboard({ token, onSignOut }) {
                         <td className="px-4 py-3.5">
                           {u.last_test ? (
                             <div className="flex items-center gap-2" title={`${pageName(u.last_test)} · ${(STATUS[u.last_test.status] || {}).label || u.last_test.status}`}>
-                              <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[u.last_test.status] || "bg-white/30"}`} />
+                              <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[u.last_test.status] || "bg-text-primary/25"}`} />
                               <span className="max-w-[140px] truncate">{pageName(u.last_test)}</span>
                             </div>
                           ) : <span className="text-text-secondary">No tests yet</span>}
@@ -259,7 +259,7 @@ function Dashboard({ token, onSignOut }) {
             <Panel title="Recent activity" note="Newest first">
               <ol className="max-h-[560px] space-y-3 overflow-y-auto pr-1 [scrollbar-width:thin]">
                 {data.events.map((e, i) => {
-                  const ev = EVENT[e.kind] || { label: e.kind, dot: "bg-white/30" };
+                  const ev = EVENT[e.kind] || { label: e.kind, dot: "bg-text-primary/25" };
                   return (
                     <li key={i} className="flex gap-3 text-[14px]">
                       <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${ev.dot}`} />
@@ -292,7 +292,7 @@ function Dashboard({ token, onSignOut }) {
 function Tile({ label, value, note, tone = "text-text-primary" }) {
   const n = useCountUp(value, 800);
   return (
-    <div className="rounded-[20px] border border-white/10 bg-surface/60 p-5 backdrop-blur">
+    <div className="rounded-[20px] border border-border bg-surface/60 p-5 backdrop-blur">
       <div className={`text-[30px] font-bold tabular-nums tracking-tight ${tone}`}>{n}</div>
       <div className="mt-0.5 text-[14px] text-text-secondary">{label}</div>
       {note && <div className="mt-1 text-[12px] text-text-secondary/80">{note}</div>}
@@ -302,7 +302,7 @@ function Tile({ label, value, note, tone = "text-text-primary" }) {
 
 function Panel({ title, note, children }) {
   return (
-    <div className="h-full rounded-[22px] border border-white/10 bg-surface/60 p-5 backdrop-blur">
+    <div className="h-full rounded-[22px] border border-border bg-surface/60 p-5 backdrop-blur">
       <div className="mb-4 flex items-baseline justify-between gap-3">
         <h2 className="text-[19px] font-semibold">{title}</h2>
         {note && <span className="text-[12px] text-text-secondary">{note}</span>}
@@ -313,7 +313,7 @@ function Panel({ title, note, children }) {
 }
 
 function StatusChip({ status }) {
-  const s = STATUS[status] || { label: status, cls: "bg-white/[0.06] text-text-secondary" };
+  const s = STATUS[status] || { label: status, cls: "bg-text-primary/[0.05] text-text-secondary" };
   return <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${s.cls}`}>{s.label}</span>;
 }
 
@@ -325,7 +325,7 @@ function DailyBars({ days }) {
         <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end" title={`${d.date}: ${d.tests} test(s)`}>
           {d.tests > 0 && <span className="mb-1 text-[11px] tabular-nums text-text-secondary">{d.tests}</span>}
           <motion.div
-            className={`w-full max-w-[28px] rounded-t-[6px] ${d.tests ? "bg-gradient-to-t from-cool via-accent to-accent" : "bg-white/[0.05]"}`}
+            className={`w-full max-w-[28px] rounded-t-[6px] ${d.tests ? "bg-gradient-to-t from-cool via-accent to-accent" : "bg-text-primary/[0.05]"}`}
             initial={{ height: 0 }}
             animate={{ height: `${Math.max(4, (d.tests / max) * 110)}px` }}
             transition={{ duration: 0.7, delay: i * 0.03 }}
@@ -348,7 +348,7 @@ function StatusMix({ mix, total }) {
             <StatusChip status={status} />
             <span className="tabular-nums text-text-secondary">{n} · {Math.round((100 * n) / total)}%</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-white/[0.05]">
+          <div className="h-2 overflow-hidden rounded-full bg-text-primary/[0.05]">
             <motion.div className="h-full rounded-full bg-accent/70" initial={{ width: 0 }} animate={{ width: `${(100 * n) / total}%` }} transition={{ duration: 0.8 }} />
           </div>
         </div>
@@ -377,16 +377,16 @@ function UserPanel({ token, user, onClose }) {
         aria-label={`Tests by ${user.email}`}
         initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
         transition={{ type: "spring", stiffness: 320, damping: 34 }}
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col border-l border-white/10 bg-surface shadow-[-30px_0_80px_-30px_rgba(0,0,0,0.9)]"
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col border-l border-border bg-surface shadow-[-30px_0_80px_-30px_rgba(0,0,0,0.35)]"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 p-6">
+        <div className="flex items-start justify-between gap-4 border-b border-border p-6">
           <div className="min-w-0">
             <div className="truncate text-[20px] font-semibold">{user.email}</div>
             <div className="mt-1 text-[13px] text-text-secondary">
               Joined {dateTime(user.joined_at)} · {user.tests} tests · {user.calibrations} camera setups
             </div>
           </div>
-          <button onClick={onClose} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 text-text-secondary hover:text-text-primary">✕</button>
+          <button onClick={onClose} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-text-secondary hover:text-text-primary">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto p-6">
           {error && <p className="text-coral">{error}</p>}
@@ -394,7 +394,7 @@ function UserPanel({ token, user, onClose }) {
           {detail && detail.tests.length === 0 && <p className="text-text-secondary">This user hasn't run a test yet.</p>}
           <div className="space-y-3">
             {detail?.tests.map((s) => (
-              <div key={s.id} className="rounded-[16px] border border-white/10 bg-bg/40 p-4">
+              <div key={s.id} className="rounded-[16px] border border-border bg-bg/40 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="truncate font-medium">{pageName(s)}</div>
@@ -403,7 +403,7 @@ function UserPanel({ token, user, onClose }) {
                   <StatusChip status={s.status} />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2 text-[12px]">
-                  <span className="rounded-full bg-white/[0.06] px-2.5 py-1">{s.gaze_points} gaze points</span>
+                  <span className="rounded-full bg-text-primary/[0.05] px-2.5 py-1">{s.gaze_points} gaze points</span>
                   {s.issues != null && <span className="rounded-full bg-amber/15 px-2.5 py-1 text-amber">{s.issues} problems{s.high_issues ? ` · ${s.high_issues} urgent` : ""}</span>}
                   {s.gaze_error_px != null && <span className="rounded-full bg-accent/15 px-2.5 py-1 text-accent">precision {s.accuracy} · {Math.round(s.gaze_error_px)} px off</span>}
                   {s.target_url && <span className="rounded-full bg-cool/15 px-2.5 py-1 text-cool">own website</span>}

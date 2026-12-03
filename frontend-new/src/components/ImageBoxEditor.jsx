@@ -176,7 +176,7 @@ export default function ImageBoxEditor({ value, onChange }) {
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
           onDrop={(e) => { e.preventDefault(); setDragOver(false); loadFile(e.dataTransfer.files?.[0]); }}
-          className={`flex cursor-pointer flex-col items-center justify-center rounded-[22px] border-2 border-dashed px-6 py-16 text-center transition-colors ${dragOver ? "border-accent bg-accent/10" : "border-white/15 bg-surface/50 hover:border-accent/60"}`}
+          className={`flex cursor-pointer flex-col items-center justify-center rounded-[22px] border-2 border-dashed px-6 py-16 text-center transition-colors ${dragOver ? "border-accent bg-accent/10" : "border-text-secondary/25 bg-surface/50 hover:border-accent/60"}`}
         >
           <span className="text-[18px] font-semibold text-text-primary">Upload a screenshot or design</span>
           <span className="mt-2 max-w-md text-[15px] text-text-secondary">
@@ -190,7 +190,7 @@ export default function ImageBoxEditor({ value, onChange }) {
   }
 
   const box = value.boxes.find((b) => b.id === selected);
-  const field = "h-10 w-full rounded-[12px] border border-white/10 bg-bg/60 px-3 text-[14px] text-text-primary outline-none focus:border-accent/70 focus:ring-4 focus:ring-accent/15";
+  const field = "h-10 w-full rounded-[12px] border border-border bg-bg/60 px-3 text-[14px] text-text-primary outline-none focus:border-accent/70 focus:ring-4 focus:ring-accent/15";
 
   return (
     <div className="mt-8 grid gap-5 lg:grid-cols-[1fr_320px]">
@@ -208,7 +208,7 @@ export default function ImageBoxEditor({ value, onChange }) {
           </p>
         )}
         {error && <p className="mb-3 text-[14px] text-coral" role="alert">{error}</p>}
-        <div className="max-h-[560px] overflow-y-auto rounded-[18px] border border-white/10 bg-bg">
+        <div className="max-h-[560px] overflow-y-auto rounded-[18px] border border-border bg-bg">
           <div className="relative select-none">
             <img src={value.dataUrl} alt={value.title || "Uploaded screenshot"} className="block w-full" draggable={false} />
             <div
@@ -227,7 +227,7 @@ export default function ImageBoxEditor({ value, onChange }) {
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => setSelected(b.id)}
                   title={b.label || `Box ${i + 1}`}
-                  className={`absolute rounded-[4px] border-2 text-left ${selected === b.id ? "bg-white/15 ring-2 ring-white/70" : "bg-white/5 hover:bg-white/10"}`}
+                  className={`absolute rounded-[4px] border-2 text-left ${selected === b.id ? "bg-text-primary/10 ring-2 ring-white/70" : "bg-text-primary/[0.05] hover:bg-text-primary/[0.06]"}`}
                   style={{
                     left: `${b.bbox[0] * 100}%`, top: `${b.bbox[1] * 100}%`,
                     width: `${b.bbox[2] * 100}%`, height: `${b.bbox[3] * 100}%`,
@@ -296,7 +296,7 @@ export default function ImageBoxEditor({ value, onChange }) {
             </label>
           </div>
         ) : (
-          <p className="rounded-[18px] border border-white/10 bg-surface/50 p-4 text-[14px] text-text-secondary">
+          <p className="rounded-[18px] border border-border bg-surface/50 p-4 text-[14px] text-text-secondary">
             {value.boxes.length ? "Click a box to name it or change its type." : "No boxes yet. Drag on the image to draw the first one."}
           </p>
         )}
@@ -306,7 +306,7 @@ export default function ImageBoxEditor({ value, onChange }) {
             {value.boxes.map((b, i) => (
               <li key={b.id}>
                 <button type="button" onClick={() => setSelected(b.id)}
-                  className={`flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[14px] ${selected === b.id ? "bg-white/10" : "hover:bg-white/[0.05]"}`}>
+                  className={`flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[14px] ${selected === b.id ? "bg-text-primary/10" : "hover:bg-text-primary/[0.06]"}`}>
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TYPE_COLOR[b.type] }} />
                   <span className={b.label ? "truncate text-text-primary" : "italic text-coral"}>{i + 1}. {b.label || "needs a name"}</span>
                 </button>

@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
  *  wall. Light and dark versions follow the site theme. */
 
 const HEAT =
-  "radial-gradient(closest-side, rgba(255,107,90,0.85), rgba(255,181,71,0.6) 35%, rgba(46,230,197,0.35) 62%, rgba(91,140,255,0.15) 80%, transparent)";
+  "radial-gradient(closest-side, rgba(217,97,76,0.85), rgba(255,200,87,0.6) 35%, rgba(255,200,87,0.32) 62%, rgba(15,59,89,0.35) 80%, transparent)";
 
 /** Heatmap over a wireframe product page. */
 export function MiniHeatmap({ label = "“Add to cart” barely seen" }) {
@@ -14,15 +14,15 @@ export function MiniHeatmap({ label = "“Add to cart” barely seen" }) {
     { x: 66, y: 74, r: 7, o: 0.35 },
   ];
   return (
-    <div className="relative aspect-[16/7] overflow-hidden rounded-[12px] border border-border bg-[#F7F5F0] dark:bg-[#111A26]">
-      <div className="absolute inset-x-[4%] top-[6%] h-[10%] rounded-[4px] bg-white dark:bg-[#0D141E]" />
-      <div className="absolute left-[6%] top-[24%] h-[64%] w-[42%] rounded-[6px] bg-[#e4dfd5] dark:bg-[#1c2738]" />
-      <div className="absolute left-[54%] top-[24%] h-[9%] w-[36%] rounded-[3px] bg-[#cfc8ba] dark:bg-[#2a3a52]" />
-      <div className="absolute left-[54%] top-[38%] h-[5%] w-[18%] rounded-[3px] bg-[#dcd6ca] dark:bg-[#243247]" />
+    <div className="relative aspect-[16/7] overflow-hidden rounded-[12px] border border-border bg-[#F7F5F0] dark:bg-[#14110F]">
+      <div className="absolute inset-x-[4%] top-[6%] h-[10%] rounded-[4px] bg-white dark:bg-[#0F0C0B]" />
+      <div className="absolute left-[6%] top-[24%] h-[64%] w-[42%] rounded-[6px] bg-[#e4dfd5] dark:bg-[#221C18]" />
+      <div className="absolute left-[54%] top-[24%] h-[9%] w-[36%] rounded-[3px] bg-[#cfc8ba] dark:bg-[#352C26]" />
+      <div className="absolute left-[54%] top-[38%] h-[5%] w-[18%] rounded-[3px] bg-[#dcd6ca] dark:bg-[#2A231E]" />
       <div className="absolute left-[54%] top-[50%] space-y-1.5" style={{ width: "34%" }}>
-        {[100, 85, 60].map((w) => <div key={w} className="h-1.5 rounded-full bg-[#dcd6ca] dark:bg-[#243247]" style={{ width: `${w}%` }} />)}
+        {[100, 85, 60].map((w) => <div key={w} className="h-1.5 rounded-full bg-[#dcd6ca] dark:bg-[#2A231E]" style={{ width: `${w}%` }} />)}
       </div>
-      <div className="absolute left-[54%] top-[70%] h-[12%] w-[24%] rounded-[4px] bg-[#1f3a5f] dark:bg-[#3567d6]" />
+      <div className="absolute left-[54%] top-[70%] h-[12%] w-[24%] rounded-[4px] bg-[#0F3B59] dark:bg-[#0F3B59]" />
       {blobs.map((b, i) => (
         <div
           key={i}
@@ -31,7 +31,7 @@ export function MiniHeatmap({ label = "“Add to cart” barely seen" }) {
         />
       ))}
       {label && (
-        <span className="absolute bottom-[5%] right-[3%] rounded-full bg-[#0A0E14]/85 px-2 py-0.5 text-[10px] font-medium text-white">
+        <span className="absolute bottom-[5%] right-[3%] rounded-full bg-[#050507]/85 px-2 py-0.5 text-[10px] font-medium text-white">
           {label}
         </span>
       )}

@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import AuthLayout, { Field } from "../components/AuthLayout.jsx";
 import GoogleSignIn from "../components/GoogleSignIn.jsx";
 
-export default function SignIn({ onSwitchToSignup, onBackToHome }) {
+export default function SignIn({ onSwitchToSignup, onBackToHome, onForgotPassword }) {
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,7 +38,12 @@ export default function SignIn({ onSwitchToSignup, onBackToHome }) {
           onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
         <Field label="Password" type="password" required readOnly={submitting} value={password}
           onChange={(e) => setPassword(e.target.value)} placeholder="Your password" autoComplete="current-password" />
-        <button type="submit" disabled={submitting} className="mt-2 h-12 w-full rounded-full bg-accent text-[16px] font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)] disabled:opacity-60">
+        {onForgotPassword && (
+          <button type="button" onClick={onForgotPassword} className="-mt-2 self-end text-[14px] font-medium text-accent hover:opacity-80">
+            Forgot password?
+          </button>
+        )}
+        <button type="submit" disabled={submitting} className="mt-2 h-12 w-full rounded-full bg-accent text-[16px] font-semibold text-[#050507] transition-shadow hover:brightness-110 disabled:opacity-60">
           {submitting ? "Signing in…" : "Sign in"}
         </button>
       </form>

@@ -185,23 +185,23 @@ try:
                       ("Garden-Lamp-xy", "no number"), ("GardenLamp41", "no symbol"),
                       ("Carol-Pass-1", "contains the email name")):
         expect_http(f"weak password refused ({why})",
-                    signup(SignupRequest(email="carol@example.com", full_name="Carol",
+                    lambda weak=weak: signup(SignupRequest(email="carol@example.com", full_name="Carol",
                                          password=weak), db), 422)
 
     expect_http("duplicate email",
-                signup(SignupRequest(email="alice@example.com", full_name="Alice",
+                lambda: signup(SignupRequest(email="alice@example.com", full_name="Alice",
                                      password="Another-Pass-1"), db), 409)
     expect_http("duplicate email in different case",
-                signup(SignupRequest(email="ALICE@example.com", full_name="Alice",
+                lambda: signup(SignupRequest(email="ALICE@example.com", full_name="Alice",
                                      password="Another-Pass-1"), db), 409)
 
     relogin = run(login(LoginRequest(email="alice@example.com",
                                      password="Garden-Lamp-41"), db))
     check("login works", relogin.user.id == alice.user.id)
     expect_http("login with wrong password",
-                login(LoginRequest(email="alice@example.com", password="nope"), db), 401)
+                lambda: login(LoginRequest(email="alice@example.com", password="nope"), db), 401)
     expect_http("login for a nonexistent account",
-                login(LoginRequest(email="ghost@example.com",
+                lambda: login(LoginRequest(email="ghost@example.com",
                                    password="whatever-1"), db), 401)
 
     print("\nauth -- sign in with Google")
@@ -252,9 +252,15 @@ try:
         check("a Google-only account has no usable password",
               _gita.password_hash == "" and not verify_password("", _gita.password_hash))
         expect_http("password login to a Google-only account",
-                    login(LoginRequest(email="gita@gmail.com", password="anything-1"), db), 401)
+                    lambda: login(LoginRequest(email="gita@gmail.com", password="anything-1"), db), 401)
         g_again = google_login(_g("new"), db)
         check("signing in again finds the same account", g_again.user.id == g_new.user.id)
+        check("a Google account counts as email-confirmed", g_new.user.email_verified is True)
+        # Alice confirmed her address, so linking Google keeps her password (an
+        # unconfirmed one loses it -- see test_email.py's pre-hijack check).
+        from datetime import datetime as _dt, timezone as _tz
+        db.query(User).filter(User.id == alice.user.id).one().email_verified_at = _dt.now(_tz.utc)
+        db.commit()
         g_alice = google_login(_g("alice"), db)
         check("an existing password account is linked, not duplicated",
               g_alice.user.id == alice.user.id and g_alice.user.has_google
@@ -339,7 +345,7 @@ try:
         (CreateSessionRequest(mode="test_ui", ui_page="no_such_page"), "unknown ui_page"),
         (CreateSessionRequest(mode="url"), "url mode without target_url"),
     ):
-        expect_http(why, session_routes.create_session(req, alice_user, db), 422)
+        expect_http(why, lambda req=req: session_routes.create_session(req, alice_user, db), 422)
 
     print("\nsessions -- url mode captures the page via backend/render")
     # capture_page is patched rather than hitting a live site: a test that
@@ -387,18 +393,18 @@ try:
     check("detection confidence recorded",
           url_detail.capture_meta["low_confidence_fraction"] == 0.25)
 
-    print("\nsessions -- a failed capture falls back rather than failing the session")
+    print("\nsessions -- a failed capture is refused, not run on placeholder boxes")
     pipeline.capture_page = _fake_capture_fail
-    fallback = run(session_routes.create_session(
-        CreateSessionRequest(mode="url", target_url="https://unreachable.example"),
-        alice_user, db))
-    check("session still created when capture fails",
-          fallback.id.startswith("ses_"))
-    check("...and is flagged as a placeholder layout",
-          fallback.layout_is_placeholder is True)
-    fb_detail = run(session_routes.get_session(fallback.id, alice_user, db))
-    check("the capture failure reason is kept",
-          "TimeoutError" in fb_detail.capture_meta["reason"])
+    _before = db.query(SessionModel).count()
+    try:
+        session_routes.create_session(
+            CreateSessionRequest(mode="url", target_url="https://unreachable.example"),
+            alice_user, db)
+        check("a failed capture is refused with 422", False)
+    except HTTPException as exc:
+        check("a failed capture is refused with 422", exc.status_code == 422)
+        check("...and says why", "TimeoutError" in str(exc.detail))
+    check("...and no session row is left behind", db.query(SessionModel).count() == _before)
 
     pipeline.capture_page = _fake_capture_ok
 
@@ -492,7 +498,7 @@ try:
             {"label": "Dot", "type": "CTA", "importance": "high", "bbox": [0.1, 0.1, 0.005, 0.005]}]),
          "a box too small to measure"),
     ):
-        expect_http(why, session_routes.create_session(req, alice_user, db), 422)
+        expect_http(why, lambda req=req: session_routes.create_session(req, alice_user, db), 422)
 
     def _box_refused(**over):
         try:
@@ -518,7 +524,7 @@ try:
     expect_http("bob's session is invisible to alice",
                 session_routes.get_session(bob_session.id, alice_user, db), 404)
     expect_http("alice cannot post gaze to bob's session",
-                session_routes.append_gaze(
+                lambda: session_routes.append_gaze(
                     bob_session.id,
                     GazeBatchRequest(gaze=[{"timestamp": 1.0, "x": 0.5, "y": 0.5}]),
                     alice_user, db), 404)
@@ -529,15 +535,15 @@ try:
                 session_routes.get_report(bob_session.id, __import__("fastapi").Response(),
                                           alice_user, db), 404)
     expect_http("alice cannot delete bob's session",
-                session_routes.delete_session(bob_session.id, alice_user, db), 404)
+                lambda: session_routes.delete_session(bob_session.id, alice_user, db), 404)
     expect_http("a session id that never existed",
                 session_routes.get_session("ses_nope", alice_user, db), 404)
 
     listing = run(session_routes.list_sessions(20, 0, None, alice_user, db))
     check("alice's list contains only her sessions",
           all(s.id != bob_session.id for s in listing.sessions))
-    # test_ui + captured url + failed-capture fallback
-    check("alice sees her three sessions", listing.total == 3)
+    # test_ui + captured url (a failed capture no longer creates one)
+    check("alice sees her two sessions", listing.total == 2)
     bob_listing = run(session_routes.list_sessions(20, 0, None, bob_user, db))
     check("bob sees only his one", bob_listing.total == 1)
 
@@ -549,7 +555,7 @@ try:
                                  label=f"bulk {i}"), alice_user, db))
     page1 = run(session_routes.list_sessions(3, 0, None, alice_user, db))
     page2 = run(session_routes.list_sessions(3, 3, None, alice_user, db))
-    check("total counts all sessions, not just the page", page1.total == 8)
+    check("total counts all sessions, not just the page", page1.total == 7)
     check("limit respected", len(page1.sessions) == 3)
     check("offset returns different rows",
           {s.id for s in page1.sessions}.isdisjoint({s.id for s in page2.sessions}))
@@ -591,7 +597,7 @@ try:
     print(f"        gaze model: {linked.message}")
 
     expect_http("linking a calibration that doesn't exist",
-                session_routes.link_calibration(
+                lambda: session_routes.link_calibration(
                     session_id, CalibrationLinkRequest(calibration_session_id="cal_nope"),
                     alice_user, db), 404)
 
@@ -739,7 +745,7 @@ try:
                 session_routes.finalize_session(session_id, _Background(),
                                                 alice_user, db), 409)
     expect_http("posting gaze to a completed session",
-                session_routes.append_gaze(
+                lambda: session_routes.append_gaze(
                     session_id, GazeBatchRequest(gaze=[{"timestamp": 1, "x": 0.5, "y": 0.5}]),
                     alice_user, db), 409)
 
@@ -782,7 +788,16 @@ try:
     check("and quotes how much was guessed",
           any("25%" in w for w in url_report.warnings))
 
-    print("\nsessions -- a fallback report DOES carry the placeholder warning")
+    print("\nsessions -- a placeholder report (made before captures were refused) still warns")
+    from api.layouts import layout_for
+    _ui, _layout, _ = layout_for("url", None, "https://unreachable.example")
+    fallback = SessionModel(
+        user_id=alice_user.id, mode="url", ui_page=_ui, status="created",
+        target_url="https://unreachable.example", element_layout=_layout,
+        layout_is_placeholder=True,
+        capture_meta={"capture_failed": True, "reason": "TimeoutError: page never loaded"})
+    db.add(fallback)
+    db.commit()
     run(session_routes.append_gaze(
         fallback.id, GazeBatchRequest(gaze=payload[:200]), alice_user, db))
     run(session_routes.finalize_session(fallback.id, _Background(), alice_user, db))
@@ -905,15 +920,18 @@ try:
     # ------------------------------------------------------------------
     print("\nsessions -- deletion")
     gaze_file = Path(pipeline.gaze_path_for(DATA_DIR, session_id))
+    report_dir = Path(DATA_DIR) / session_id
     check("gaze file exists before deletion", gaze_file.exists())
+    check("report files exist before deletion", report_dir.is_dir() and any(report_dir.iterdir()))
     run(session_routes.delete_session(session_id, alice_user, db))
     db.expire_all()
     check("session row gone", db.get(SessionModel, session_id) is None)
     check("report cascaded away",
           db.query(Report).filter(Report.session_id == session_id).count() == 0)
     check("gaze file cleaned up", not gaze_file.exists())
+    check("report files (heatmap, eye path, HTML, PDF) cleaned up", not report_dir.exists())
     expect_http("deleting twice",
-                session_routes.delete_session(session_id, alice_user, db), 404)
+                lambda: session_routes.delete_session(session_id, alice_user, db), 404)
 
     db.close()
 

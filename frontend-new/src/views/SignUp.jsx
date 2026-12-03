@@ -2,29 +2,9 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import AuthLayout, { Field } from "../components/AuthLayout.jsx";
 import GoogleSignIn from "../components/GoogleSignIn.jsx";
+import { cleanName, passwordChecks } from "../lib/passwordRules.js";
 
-// Mirrors backend/api/security.py (PASSWORD_RULES, validate_new_password).
-// The API enforces these too; this list only shows them as the user types.
-function passwordChecks(password, email) {
-  const local = (email.split("@")[0] || "").toLowerCase();
-  return [
-    { label: "At least 8 characters", ok: password.length >= 8 },
-    { label: "An uppercase letter", ok: /[A-Z]/.test(password) },
-    { label: "A lowercase letter", ok: /[a-z]/.test(password) },
-    { label: "A number", ok: /\d/.test(password) },
-    { label: "A symbol, like ! @ # $", ok: /[^A-Za-z0-9\s]/.test(password) },
-    {
-      label: "Doesn't contain your email name",
-      ok: password.length > 0 && !(local.length >= 3 && password.toLowerCase().includes(local)),
-    },
-  ];
-}
-
-function cleanName(name) {
-  return name.split(/\s+/).filter(Boolean).join(" ");
-}
-
-export default function SignUp({ onSwitchToSignin, onBackToHome }) {
+export default function SignUp({ onSwitchToSignin, onBackToHome, onShowPrivacy }) {
   const { signup } = useAuth();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -80,7 +60,7 @@ export default function SignUp({ onSwitchToSignin, onBackToHome }) {
           <ul id="password-rules" className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-2" aria-live="polite">
             {checks.map((c) => (
               <li key={c.label} className={`flex items-center gap-2 ${c.ok ? "text-accent" : "text-text-secondary"}`}>
-                <span aria-hidden="true" className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] ${c.ok ? "border-accent bg-accent/15" : "border-white/20"}`}>
+                <span aria-hidden="true" className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] ${c.ok ? "border-accent bg-accent/15" : "border-text-secondary/25"}`}>
                   {c.ok ? "✓" : ""}
                 </span>
                 <span>{c.label}<span className="sr-only">{c.ok ? " (met)" : " (not met)"}</span></span>
@@ -88,9 +68,15 @@ export default function SignUp({ onSwitchToSignin, onBackToHome }) {
             ))}
           </ul>
         </div>
-        <button type="submit" disabled={submitting || !nameOk || !passwordOk} className="mt-2 h-12 w-full rounded-full bg-accent text-[16px] font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)] disabled:cursor-not-allowed disabled:opacity-60">
+        <button type="submit" disabled={submitting || !nameOk || !passwordOk} className="mt-2 h-12 w-full rounded-full bg-accent text-[16px] font-semibold text-[#050507] transition-shadow hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60">
           {submitting ? "Creating account…" : "Create account"}
         </button>
+        {onShowPrivacy && (
+          <p className="-mt-1 text-center text-[13px] text-text-secondary">
+            By creating an account you agree to how we handle your data, described in our{" "}
+            <button type="button" onClick={onShowPrivacy} className="font-medium text-accent hover:opacity-80">privacy notice</button>.
+          </p>
+        )}
       </form>
       <GoogleSignIn mode="signup" onError={setError} />
     </AuthLayout>

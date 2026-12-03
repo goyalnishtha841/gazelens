@@ -1,14 +1,15 @@
 import { useEffect } from "react";
 
 /**
- * GazeLens is dark-only: the heatmap colours read best on ink, and a calm,
- * low-glare screen suits a webcam session. This just applies the dark
- * palette (see index.css) once at start-up. The light tokens in index.css
- * are kept unused, should a light theme ever come back.
+ * GazeLens is light by default, Apple-style, with dark showcase sections.
+ * Dark is scoped, not global: any element with the `dark` class switches the
+ * colour tokens (index.css) for its own subtree -- the landing page's hero,
+ * demo and feature sections use that. This provider only clears the old
+ * page-wide setting.
  */
 export function ThemeProvider({ children }) {
   useEffect(() => {
-    document.documentElement.classList.add("dark");
+    document.documentElement.classList.remove("dark");
     try {
       localStorage.removeItem("gazelens-theme");
       localStorage.removeItem("fixation-theme");

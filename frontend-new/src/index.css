@@ -6,35 +6,45 @@
    need `rgb(var(--x) / <alpha-value>)`, which only works with component
    values, not a single hex string. See tailwind.config.js. */
 :root {
-  /* Light: warm paper. Same brand ramp, darkened for contrast on white. */
-  --color-bg: 246 245 241;
+  /* Light (the default): warm off-white from Dust Grey, coffee-black ink,
+     Cool Steel secondary text, goldenrod accent (deepened for text on light
+     via --color-accent-ink), Yale Blue detail. */
+  --color-bg: 251 250 248;         /* #FBFAF8 */
   --color-surface: 255 255 255;
-  --color-raised: 240 238 232;
-  --color-text-primary: 14 20 27;
-  --color-text-secondary: 94 107 122;
-  --color-border: 227 224 216;
-  --color-accent: 14 159 136;      /* iris teal */
-  --color-accent-soft: #0e9f881a;
-  --color-amber: 199 122 0;
-  --color-coral: 217 71 58;
-  --color-cool: 53 99 224;
+  --color-raised: 243 240 236;     /* #F3F0EC */
+  --color-text-primary: 29 24 22;  /* #1D1816 */
+  --color-text-secondary: 94 108 118; /* #5E6C76 cool steel, AA on white */
+  --color-border: 228 223 217;     /* #E4DFD9 */
+  --color-accent: 219 161 44;      /* #DBA12C goldenrod (fills; dark text on it) */
+  --color-accent-ink: 150 103 12;  /* #96670C goldenrod for text on light */
+  --color-accent-soft: #dba12c2e;
+  --color-violet: 15 59 89;        /* #0F3B59 yale blue */
+  --color-cool: 15 59 89;
+  --color-amber: 166 112 0;        /* #A67000 */
+  --color-coral: 190 70 48;        /* #BE4630 */
 }
 
-/* GazeLens design system ("Precision Optic", from the Stitch export).
-   The accents are the gaze heatmap's own scale -- cool -> iris -> amber ->
-   coral -- so the interface and the reports share one colour language. */
+/* GazeLens design system: dark, Apple-simple, warm.
+   Palette: Yale Blue #0F3B59, Cool Steel #7D929E, Dust Grey #DBD4CC,
+   Goldenrod #DBA12C, Dark Coffee #3E251E.
+   Near-black with a coffee undertone, warm charcoal surfaces, Dust-Grey
+   text, Cool Steel for secondary text. ONE accent -- Goldenrod, for primary
+   actions and the odd highlighted word, always with dark text. Yale Blue for
+   quiet secondary detail. Colour is used rarely; space and type do the work. */
 .dark {
-  --color-bg: 10 14 20;            /* #0A0E14 deep ink */
-  --color-surface: 17 24 35;       /* #111823 */
-  --color-raised: 23 33 49;        /* #172131 */
-  --color-text-primary: 232 238 245;
-  --color-text-secondary: 138 155 176;
-  --color-border: 34 48 68;        /* #223044 */
-  --color-accent: 46 230 197;      /* #2EE6C5 iris teal */
-  --color-accent-soft: #2ee6c51f;
-  --color-amber: 255 181 71;       /* #FFB547 */
-  --color-coral: 255 107 90;       /* #FF6B5A */
-  --color-cool: 91 140 255;        /* #5B8CFF */
+  --color-bg: 11 9 8;              /* #0B0908 */
+  --color-surface: 22 18 16;       /* #161210 */
+  --color-raised: 32 26 23;        /* #201A17 */
+  --color-text-primary: 242 238 233; /* Dust Grey, lifted for reading */
+  --color-text-secondary: 150 164 173; /* Cool Steel, lifted for reading */
+  --color-border: 44 37 33;        /* #2C2521 */
+  --color-accent: 219 161 44;      /* #DBA12C goldenrod */
+  --color-accent-ink: 219 161 44;
+  --color-accent-soft: #dba12c26;
+  --color-violet: 15 59 89;        /* #0F3B59 yale blue */
+  --color-cool: 122 165 201;       /* #7AA5C9 yale blue, readable on dark */
+  --color-amber: 236 200 110;      /* #ECC86E */
+  --color-coral: 217 97 76;        /* #D9614C terracotta */
 }
 
 * {
@@ -45,15 +55,86 @@ html {
   color-scheme: light;
   scroll-behavior: smooth;
 }
-html.dark {
+.dark {
   color-scheme: dark;
+  color: rgb(var(--color-text-primary));
 }
+
+/* Accent used as TEXT reads in the deeper "ink" goldenrod on light sections
+   (plain goldenrod on white is too faint to read); fills keep the bright one. */
+.text-accent { color: rgb(var(--color-accent-ink)); }
 
 body {
   background-color: rgb(var(--color-bg));
   color: rgb(var(--color-text-primary));
-  font-family: "Outfit", "Inter", system-ui, sans-serif;
+  font-family: "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";   /* Inter's cleaner single-storey a, open digits */
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Headings: Inter Tight, bold and tight. Weight and size still come from each
+   component's classes; this only changes the face and its rhythm. */
+h1, h2, h3, h4 {
+  font-family: "Inter Tight", "Inter", system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+/* small headings (card titles) need room to breathe */
+h3, h4 { letter-spacing: -0.008em !important; }
+/* Apple-weight headlines: bold, never black. Inter Tight is already narrow,
+   so the large sizes get a fixed, gentler tracking than the components ask
+   for (theirs was tuned for a wider face). */
+h1, h2 { font-weight: 700 !important; letter-spacing: -0.022em !important; }
+
+/* The accented word in a heading (components mark it `font-serif italic`):
+   the same face and weight as the heading, upright, in solid goldenrod. */
+.font-serif {
+  font-family: "Inter Tight", "Inter", system-ui, sans-serif !important;
+  font-style: normal !important;
+  font-weight: inherit !important;
+  font-size: 1em !important;
+  letter-spacing: inherit !important;
+  color: rgb(var(--color-accent-ink)) !important;
+  -webkit-text-fill-color: rgb(var(--color-accent-ink));
+  background: none !important;
+}
+
+/* A hairline gradient edge for glass cards: `edge-glow` on a rounded box. */
+.edge-glow {
+  position: relative;
+}
+.edge-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.02) 35%,
+    rgb(255 255 255 / 0.01) 70%, rgb(255 255 255 / 0.05));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* Scrollbars that belong to the theme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--color-border)) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-border));
+  border-radius: 999px;
+  border: 2px solid rgb(var(--color-bg));
+}
+*::-webkit-scrollbar-thumb:hover { background: rgb(var(--color-text-secondary) / 0.5); }
+
+:focus-visible {
+  outline: 2px solid rgb(var(--color-cool));
+  outline-offset: 2px;
 }
 
 /* Theme transition: applied only while the toggle is mid-flight (see
@@ -65,7 +146,8 @@ body {
 }
 
 ::selection {
-  background: var(--color-accent-soft);
+  background: rgb(var(--color-accent) / 0.35);
+  color: #fff;
 }
 
 @keyframes gaze-appear {

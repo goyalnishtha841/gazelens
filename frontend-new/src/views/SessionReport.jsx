@@ -119,6 +119,12 @@ export default function SessionReport({ sessionId, onBack }) {
 
 /* ====================================================================== */
 
+/** Milliseconds into the recording -> "mm:ss", as the PDF shows it. */
+function formatNoteTime(ms) {
+  const total = Math.floor((ms || 0) / 1000);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 function ReportBody({ report, onBack, pdfState, onDownload }) {
   const pr = report.pipeline_result;
   const m = report.metrics || {};
@@ -163,15 +169,15 @@ function ReportBody({ report, onBack, pdfState, onDownload }) {
     <div className="mx-auto max-w-[1180px] overflow-x-clip px-5 pb-24 pt-8 sm:px-8">
       {/* ---------------------------------------------------------- header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <button onClick={onBack} className="rounded-full border border-white/10 bg-surface/50 px-4 py-2 text-[14px] text-text-secondary backdrop-blur transition-colors hover:text-text-primary">
+        <button onClick={onBack} className="rounded-full border border-border bg-surface/50 px-4 py-2 text-[14px] text-text-secondary backdrop-blur transition-colors hover:text-text-primary">
           ← All sessions
         </button>
         <div className="flex items-center gap-2">
-          <span className="hidden rounded-full border border-white/10 px-3 py-1.5 font-mono text-[12px] text-text-secondary sm:inline">{report.session_id}</span>
+          <span className="hidden rounded-full border border-border px-3 py-1.5 font-mono text-[12px] text-text-secondary sm:inline">{report.session_id}</span>
           <button
             onClick={onDownload}
             disabled={pdfState === "downloading"}
-            className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[14px] font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)] disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[14px] font-semibold text-[#050507] transition-shadow hover:brightness-110 disabled:opacity-60"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {pdfState === "success" ? <path d="M4 12.5 9.5 18 20 6" /> : <path d="M12 3v13m0 0-5-5m5 5 5-5M4 20h16" />}
@@ -187,13 +193,13 @@ function ReportBody({ report, onBack, pdfState, onDownload }) {
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className="relative mt-6 overflow-hidden rounded-[28px] border border-white/10 bg-surface/70 backdrop-blur-xl"
+        className="edge-glow relative mt-6 overflow-hidden rounded-[28px] border border-border bg-surface/70 backdrop-blur-xl"
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(60% 90% at 0% 0%, ${toneGlow(tone)}, transparent 60%), radial-gradient(40% 70% at 100% 100%, rgb(var(--color-cool) / 0.10), transparent 60%)` }} />
         <div className="relative grid grid-cols-1 items-center gap-10 p-7 sm:p-10 lg:grid-cols-[1fr_auto]">
           <div>
             <div className="flex flex-wrap items-center gap-2 text-[13px]">
-              <span className="rounded-full bg-white/[0.06] px-3 py-1 font-medium text-text-primary">{pageName}</span>
+              <span className="rounded-full bg-text-primary/[0.05] px-3 py-1 font-medium text-text-primary">{pageName}</span>
               {created && <span className="text-text-secondary">{created.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>}
             </div>
             <h1 className="mt-5 text-[38px] font-bold leading-[1.05] tracking-[-0.025em] text-text-primary sm:text-[54px]">{headline}</h1>
@@ -245,7 +251,7 @@ function ReportBody({ report, onBack, pdfState, onDownload }) {
         <SectionTitle eyebrow="What to fix" title={issues.length ? "Problems we found" : "No problems found"} />
         {issues.length === 0 ? (
           <Reveal once>
-            <div className="rounded-[22px] border border-white/10 bg-surface/60 p-8 text-center text-[16px] text-text-secondary">
+            <div className="rounded-[22px] border border-border bg-surface/60 p-8 text-center text-[16px] text-text-secondary">
               {insufficient ? "Not evaluated: the gaze data wasn't reliable enough." : "People found the important parts of this page without trouble."}
             </div>
           </Reveal>
@@ -264,6 +270,28 @@ function ReportBody({ report, onBack, pdfState, onDownload }) {
             {recs.map((rec, i) => <RecommendationCard key={`${rec.element_id}-${i}`} rec={rec} nameOf={nameOf} index={i} />)}
           </div>
         </section>
+      )}
+
+      {/* ---------------------------------------------------------- notes */}
+      {report.notes?.length > 0 && (
+        <section className="mt-16">
+          <SectionTitle eyebrow="Your notes" title="Written during the test" />
+          <Reveal once>
+            <ul className="divide-y divide-border rounded-[22px] border border-border bg-surface/60 px-6 backdrop-blur">
+              {report.notes.map((n, i) => (
+                <li key={i} className="flex gap-4 py-4 text-[15px] leading-relaxed text-text-primary">
+                  <span className="shrink-0 font-mono text-[14px] tabular-nums text-accent">{formatNoteTime(n.at_ms)}</span>
+                  <span className="min-w-0 break-words">{n.text}</span>
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+        </section>
+      )}
+
+      {/* ---------------------------------------------------------- investigation */}
+      {pr.agentic?.enabled && pr.agentic.steps?.length > 0 && (
+        <Reveal once className="mt-16"><InvestigationCard agentic={pr.agentic} nameOf={nameOf} /></Reveal>
       )}
 
       {/* ---------------------------------------------------------- reliability */}
@@ -290,7 +318,7 @@ function ReportBody({ report, onBack, pdfState, onDownload }) {
             <button
               onClick={onDownload}
               disabled={pdfState === "downloading"}
-              className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-accent px-7 text-[15px] font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)] disabled:opacity-60"
+              className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-accent px-7 text-[15px] font-semibold text-[#050507] transition-shadow hover:brightness-110 disabled:opacity-60"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 {pdfState === "success" ? <path d="M4 12.5 9.5 18 20 6" /> : <path d="M12 3v13m0 0-5-5m5 5 5-5M4 20h16" />}
@@ -389,7 +417,7 @@ function StatTile({ icon, label, value, number, suffix = "" }) {
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.15 }}
-      className="min-w-0 rounded-[20px] border border-white/10 bg-surface/60 p-5 backdrop-blur"
+      className="min-w-0 rounded-[20px] border border-border bg-surface/60 p-5 backdrop-blur"
     >
       <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-accent/10 text-accent">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[icon]}</svg>
@@ -413,11 +441,11 @@ export function VisualTabs({ sessionId }) {
   return (
     <div className="relative">
       <div aria-hidden="true" className="pointer-events-none absolute -inset-6 -z-10 opacity-70 blur-3xl" style={{ background: "radial-gradient(45% 50% at 30% 40%, rgb(var(--color-accent) / 0.16), transparent 70%), radial-gradient(40% 45% at 75% 65%, rgb(var(--color-amber) / 0.12), transparent 70%)" }} />
-      <div className="overflow-hidden rounded-[24px] border border-white/10 bg-surface/70 backdrop-blur-xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+      <div className="overflow-hidden rounded-[24px] border border-border bg-surface/70 backdrop-blur-xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div className="flex gap-1 rounded-full bg-bg/60 p-1">
             {tabs.map((t) => (
-              <button key={t.id} onClick={() => setTab(t.id)} className={`relative rounded-full px-4 py-1.5 text-[14px] font-medium transition-colors ${tab === t.id ? "text-[#0A0E14]" : "text-text-secondary hover:text-text-primary"}`}>
+              <button key={t.id} onClick={() => setTab(t.id)} className={`relative rounded-full px-4 py-1.5 text-[14px] font-medium transition-colors ${tab === t.id ? "text-[#050507]" : "text-text-secondary hover:text-text-primary"}`}>
                 {tab === t.id && <motion.span layoutId="report-tab" className="absolute inset-0 -z-10 rounded-full bg-accent" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
                 <span className="relative">{t.label}</span>
               </button>
@@ -453,7 +481,7 @@ export function AttentionBars({ metrics, nameOf }) {
   const hidden = rows.length - shown.length;
   const max = Math.max(DWELL_THRESHOLD_PCT * 2, ...rows.map((r) => r.pct));
   return (
-    <div ref={ref} className="h-full rounded-[22px] border border-white/10 bg-surface/60 p-6 backdrop-blur">
+    <div ref={ref} className="h-full rounded-[22px] border border-border bg-surface/60 p-6 backdrop-blur">
       <div className="flex items-baseline justify-between">
         <h3 className="text-[19px] font-semibold text-text-primary">Share of attention</h3>
         <span className="text-[12px] text-text-secondary">dashed line = {DWELL_THRESHOLD_PCT}%</span>
@@ -467,7 +495,7 @@ export function AttentionBars({ metrics, nameOf }) {
               <span className={`truncate pr-3 ${low ? "text-coral" : "text-text-primary"}`} title={nameOf(r.id)}>
                 {nameOf(r.id)}{r.important && <span className="ml-1 text-[11px] text-text-secondary">★</span>}
               </span>
-              <div className="h-3 overflow-hidden rounded-full bg-white/[0.05]">
+              <div className="h-3 overflow-hidden rounded-full bg-text-primary/[0.05]">
                 <motion.div
                   className={`h-full rounded-full ${low ? "bg-coral" : "bg-gradient-to-r from-cool via-accent to-amber"}`}
                   initial={{ width: reduce ? `${(r.pct / max) * 100}%` : 0 }}
@@ -492,10 +520,10 @@ export function FirstLookTimeline({ metrics, nameOf }) {
   const neverAll = Object.keys(metrics.dwell_time || {}).filter((id) => !(id in ttff));
   const never = neverAll.slice(0, 6);
   return (
-    <div className="h-full rounded-[22px] border border-white/10 bg-surface/60 p-6 backdrop-blur">
+    <div className="h-full rounded-[22px] border border-border bg-surface/60 p-6 backdrop-blur">
       <h3 className="text-[19px] font-semibold text-text-primary">First look</h3>
       <p className="mt-1 text-[13px] text-text-secondary">How many seconds before each part was first noticed.</p>
-      <ol className="relative mt-5 space-y-3 border-l border-white/10 pl-5">
+      <ol className="relative mt-5 space-y-3 border-l border-border pl-5">
         {seen.slice(0, 12).map(([id, s], i) => (
           <motion.li key={id} initial={{ opacity: 0, x: -8 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.06 }} className="relative flex items-center justify-between gap-3 text-[14px]">
             <span className={`absolute -left-[26px] h-3 w-3 rounded-full ring-4 ring-surface ${s > 5 ? "bg-amber" : "bg-accent"}`} />
@@ -522,7 +550,7 @@ export function FirstLookTimeline({ metrics, nameOf }) {
 export function EyePath({ scanpath, nameOf }) {
   const steps = scanpath.filter((id, i) => i === 0 || scanpath[i - 1] !== id).slice(0, 14);
   return (
-    <div className="rounded-[22px] border border-white/10 bg-surface/60 p-6 backdrop-blur">
+    <div className="rounded-[22px] border border-border bg-surface/60 p-6 backdrop-blur">
       <div className="flex items-baseline justify-between">
         <h3 className="text-[19px] font-semibold text-text-primary">The path their eyes took</h3>
         {scanpath.length > steps.length && <span className="text-[12px] text-text-secondary">first {steps.length} steps</span>}
@@ -530,8 +558,8 @@ export function EyePath({ scanpath, nameOf }) {
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {steps.map((id, i) => (
           <motion.span key={`${id}-${i}`} initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }} className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-bg/60 py-1.5 pl-1.5 pr-3.5 text-[14px] text-text-primary">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[12px] font-bold text-[#0A0E14]">{i + 1}</span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-bg/60 py-1.5 pl-1.5 pr-3.5 text-[14px] text-text-primary">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[12px] font-bold text-[#050507]">{i + 1}</span>
               {nameOf(id)}
             </span>
             {i < steps.length - 1 && <span className="text-text-secondary/60">→</span>}
@@ -550,7 +578,7 @@ export function IssueCard({ issue, nameOf, index }) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
       transition={{ duration: 0.5, delay: index * 0.06 }}
-      className="relative overflow-hidden rounded-[22px] border border-white/10 bg-surface/70 p-6 pl-8 backdrop-blur transition-colors hover:border-white/20"
+      className="relative overflow-hidden rounded-[22px] border border-border bg-surface/70 p-6 pl-8 backdrop-blur transition-colors hover:border-text-secondary/25"
     >
       <span className={`absolute inset-y-0 left-0 w-1.5 ${s.bg}`} />
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -565,6 +593,11 @@ export function IssueCard({ issue, nameOf, index }) {
       {issue.also?.length > 0 && <p className="mt-3 text-[14px] text-text-secondary">Also: {issue.also.join("; ")}</p>}
       {issue.caveat && <p className="mt-2 text-[13px] italic text-text-secondary">{issue.caveat}</p>}
       {issue.heuristic && <p className="mt-3 text-[12px] text-text-secondary/80">Design principle: {issue.heuristic}</p>}
+      {issue.found_by_agent && (
+        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1 text-[12px] font-medium text-accent">
+          Found by the AI investigator · checked against the measurements
+        </p>
+      )}
     </motion.article>
   );
 }
@@ -581,7 +614,7 @@ export function RecommendationCard({ rec, nameOf, index }) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
       transition={{ duration: 0.5, delay: index * 0.06 }}
-      className="flex h-full gap-5 rounded-[22px] border border-white/10 bg-surface/70 p-6 backdrop-blur transition-colors hover:border-accent/30"
+      className="flex h-full gap-5 rounded-[22px] border border-border bg-surface/70 p-6 backdrop-blur transition-colors hover:border-accent/30"
     >
       <div className="relative h-[56px] w-[56px] shrink-0">
         <svg viewBox="0 0 56 56" className="h-full w-full -rotate-90" aria-hidden="true">
@@ -606,10 +639,50 @@ export function RecommendationCard({ rec, nameOf, index }) {
   );
 }
 
+const TOOL_WORDS = {
+  list_elements: "listed every part of the page",
+  get_element: "looked closely at",
+  get_transitions: "followed the eye path",
+  get_rule_findings: "read the rule-based findings",
+  view_page: "looked at the page",
+  view_heatmap: "looked at the heatmap",
+  submit_findings: "submitted findings to the critic",
+};
+
+/** What the investigator (Agent 5) did on this report, and what the critic said. */
+function InvestigationCard({ agentic, nameOf }) {
+  const looked = [...new Set(agentic.steps.filter((s) => s.tool === "get_element").map((s) => nameOf(s.input?.element_id)))];
+  const did = [...new Set(agentic.steps.map((s) => s.tool).filter((t) => t !== "get_element"))].map((t) => TOOL_WORDS[t] || t);
+  if (looked.length) did.splice(1, 0, `${TOOL_WORDS.get_element} ${looked.join(", ")}`);
+  return (
+    <div className="rounded-[24px] border border-border bg-surface/60 p-7 backdrop-blur">
+      <h3 className="text-[22px] font-semibold text-text-primary">How the AI investigated</h3>
+      <p className="mt-2 text-[15px] leading-relaxed text-text-secondary">
+        The investigator agent {did.join(", ")}.{" "}
+        {agentic.accepted.length
+          ? <>The critic accepted <span className="font-semibold text-accent">{agentic.accepted.length}</span> new {agentic.accepted.length === 1 ? "finding" : "findings"}{agentic.rounds > 1 ? ` after ${agentic.rounds - 1} round${agentic.rounds > 2 ? "s" : ""} of revision` : ""}.</>
+          : "It found nothing new that the data could back up."}
+      </p>
+      {agentic.rejected?.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-[14px] text-text-secondary hover:text-text-primary">
+            {agentic.rejected.length} {agentic.rejected.length === 1 ? "idea was" : "ideas were"} rejected by the critic
+          </summary>
+          <ul className="mt-2 space-y-2 text-[14px] text-text-secondary">
+            {agentic.rejected.map((r, i) => (
+              <li key={i}><span className="text-text-primary">{r.title}</span> ({nameOf(r.element_id)}): {(r.reasons || []).join("; ")}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 function ReliabilityCard({ quality, nameOf, rejected, warnings }) {
   const q = QUALITY[quality?.level];
   return (
-    <div className="grid grid-cols-1 gap-6 rounded-[24px] border border-white/10 bg-surface/60 p-7 backdrop-blur md:grid-cols-[auto_1fr]">
+    <div className="grid grid-cols-1 gap-6 rounded-[24px] border border-border bg-surface/60 p-7 backdrop-blur md:grid-cols-[auto_1fr]">
       <span className="flex h-14 w-14 items-center justify-center rounded-[16px] bg-accent/10 text-accent">
         <IrisMark size={30} />
       </span>
@@ -655,13 +728,13 @@ function ReportWaiting({ error, report, onBack, onRetry, retrying }) {
   }, [failed, steps.length]);
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-[560px] flex-col items-center justify-center px-6 text-center">
-      <span className={`drop-shadow-[0_0_20px_rgb(var(--color-accent)/0.6)] ${failed ? "text-coral" : "text-accent"}`}><IrisMark size={64} wander={!failed} /></span>
+      <span className={` ${failed ? "text-coral" : "text-accent"}`}><IrisMark size={64} wander={!failed} /></span>
       <h1 className="mt-6 text-[28px] font-bold tracking-tight text-text-primary">{notStarted ? "No report yet" : failed ? "Something went wrong" : "Building your report"}</h1>
       <p className={`mt-2 text-[16px] ${failed ? "text-coral" : "text-text-secondary"}`}>{message}</p>
       {!failed && (
         <ul className="mt-8 w-full space-y-2 text-left">
           {steps.map((s, i) => (
-            <li key={s} className={`flex items-center gap-3 rounded-[14px] border px-4 py-3 text-[15px] transition-colors ${i <= active ? "border-accent/30 bg-accent/[0.06] text-text-primary" : "border-white/10 text-text-secondary"}`}>
+            <li key={s} className={`flex items-center gap-3 rounded-[14px] border px-4 py-3 text-[15px] transition-colors ${i <= active ? "border-accent/30 bg-accent/[0.06] text-text-primary" : "border-border text-text-secondary"}`}>
               <span className={`h-2.5 w-2.5 rounded-full ${i < active ? "bg-accent" : i === active ? "animate-pulse bg-accent" : "bg-text-secondary/30"}`} />
               {s}
             </li>
@@ -674,13 +747,13 @@ function ReportWaiting({ error, report, onBack, onRetry, retrying }) {
           <button
             onClick={onRetry}
             disabled={retrying}
-            className="mt-6 rounded-full bg-accent px-6 py-2.5 text-[14px] font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)] disabled:opacity-60"
+            className="mt-6 rounded-full bg-accent px-6 py-2.5 text-[14px] font-semibold text-[#050507] transition-shadow hover:brightness-110 disabled:opacity-60"
           >
             {retrying ? "Starting…" : notStarted ? "Build report" : "Try again"}
           </button>
         </>
       )}
-      <button onClick={onBack} className={`${canRetry ? "mt-3" : "mt-8"} rounded-full border border-white/10 px-5 py-2.5 text-[14px] text-text-secondary transition-colors hover:text-text-primary`}>← Back to sessions</button>
+      <button onClick={onBack} className={`${canRetry ? "mt-3" : "mt-8"} rounded-full border border-border px-5 py-2.5 text-[14px] text-text-secondary transition-colors hover:text-text-primary`}>← Back to sessions</button>
     </div>
   );
 }

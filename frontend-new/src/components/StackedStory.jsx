@@ -87,7 +87,7 @@ function StoryCard({ card, index, total, progress, desktop }) {
     <div className="mb-6 lg:sticky lg:top-0 lg:mb-0 lg:flex lg:h-screen lg:items-center">
       <motion.div
         style={desktop ? { scale, top: `calc(-2vh + ${index * 26}px)` } : undefined}
-        className={`relative w-full origin-top overflow-visible rounded-[28px] border ${tone.border} bg-surface shadow-[0_30px_80px_-40px_rgba(0,0,0,0.65)]`}
+        className={`relative w-full origin-top overflow-visible rounded-[28px] border ${tone.border} bg-surface shadow-[0_30px_80px_-40px_rgba(0,0,0,0.25)]`}
       >
         <div
           aria-hidden="true"
@@ -177,7 +177,7 @@ function CalibrationDemo() {
                     transition={{ duration: reduce ? 0 : 0.8, ease: "linear" }}
                   />
                 </svg>
-                <span className="h-2.5 w-2.5 rounded-full bg-accent shadow-[0_0_12px_rgb(var(--color-accent)/0.8)]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-accent" />
               </>
             ) : (
               <span className={`h-2 w-2 rounded-full ${i < active ? "bg-accent/50" : "bg-text-secondary/25"}`} />
@@ -186,11 +186,11 @@ function CalibrationDemo() {
         ))}
       </div>
       {/* webcam preview with the eyes found */}
-      <div className="absolute -bottom-6 -right-3 w-[150px] overflow-hidden rounded-[14px] border border-border bg-raised shadow-[0_18px_40px_-14px_rgba(0,0,0,0.7)] sm:-right-6">
-        <div className="relative flex aspect-[4/3] items-center justify-center bg-gradient-to-b from-[#1c2738] to-[#111823]">
+      <div className="absolute -bottom-6 -right-3 w-[150px] overflow-hidden rounded-[14px] border border-border bg-raised shadow-[0_18px_40px_-14px_rgba(0,0,0,0.28)] sm:-right-6">
+        <div className="relative flex aspect-[4/3] items-center justify-center bg-gradient-to-b from-[#221C18] to-[#161210]">
           <svg viewBox="0 0 80 60" className="h-full w-full" aria-hidden="true">
-            <ellipse cx="40" cy="34" rx="17" ry="21" fill="#2a3a52" />
-            <rect x="21" y="49" width="38" height="14" rx="7" fill="#2a3a52" />
+            <ellipse cx="40" cy="34" rx="17" ry="21" fill="#352C26" />
+            <rect x="21" y="49" width="38" height="14" rx="7" fill="#352C26" />
           </svg>
           <span className="absolute left-[37%] top-[46%] text-accent"><IrisMark size={14} /></span>
           <span className="absolute left-[52%] top-[46%] text-accent"><IrisMark size={14} /></span>

@@ -336,9 +336,12 @@ def build_metrics(gaze_points: List[dict], layout: dict, ui_page: str, session_i
     return report, ui_config
 
 
-def run_agents(metrics, quality=None, labels=None, reliability=None) -> dict:
-    """SessionMetrics -> quality gate -> agent chain -> consolidated verdict."""
-    return _agents_orchestrator().run_pipeline(metrics, quality, labels, reliability)
+def run_agents(metrics, quality=None, labels=None, reliability=None, visuals=None) -> dict:
+    """SessionMetrics -> quality gate -> agent chain (+ investigator) -> consolidated verdict.
+
+    visuals: {"page": path, "heatmap": callable} for the investigator's image tools.
+    """
+    return _agents_orchestrator().run_pipeline(metrics, quality, labels, reliability, visuals)
 
 
 # ----------------------------------------------------------------------
@@ -607,7 +610,7 @@ def render_report(
         if result.get("pdf_error"):
             # The HTML report exists; only the PDF rendering failed. Recorded
             # so it shows on the report, not raised.
-            out["render_error"] = f"pdf: {result['pdf_error'].splitlines()[0]}"
+            _note(f"pdf: {result['pdf_error'].splitlines()[0]}")
     except Exception as exc:        # noqa: BLE001
         _note(f"report: {type(exc).__name__}: {exc}")
 
@@ -658,30 +661,39 @@ def capture_page(
         return {"ok": False, "reason": f"{type(exc).__name__}: {exc}",
                 "layout": {}, "target_url": target_url}
 
-    if not result.layout:
+    return capture_outcome(result.to_dict(), target_url)
+
+
+def capture_outcome(result: dict, target_url: str) -> dict:
+    """A CaptureResult.to_dict() dict -> what create_session stores.
+
+    Shared by a fresh capture and a stored preview (api/captures.py), so a
+    session built from either is identical downstream.
+    """
+    if not result.get("layout"):
         return {"ok": False,
                 "reason": "no attributable elements were detected on the page",
                 "layout": {}, "target_url": target_url,
-                "screenshot_path": result.screenshot_path}
+                "screenshot_path": result.get("screenshot_path")}
 
     return {
         "ok": True,
         "target_url": target_url,
-        "final_url": result.final_url,
-        "title": result.title,
-        "layout": result.layout,
-        "screenshot_path": result.screenshot_path,
-        "detected": result.detected,
-        "kept": result.kept,
-        "low_confidence_fraction": result.low_confidence_fraction,
-        "classification": result.classification,
-        "warnings": result.warnings,
+        "final_url": result.get("final_url"),
+        "title": result.get("title"),
+        "layout": result["layout"],
+        "screenshot_path": result.get("screenshot_path"),
+        "detected": result.get("detected"),
+        "kept": result.get("kept"),
+        "low_confidence_fraction": result.get("low_confidence_fraction"),
+        "classification": result.get("classification"),
+        "warnings": result.get("warnings") or [],
         # Load-bearing for to_document_space: without all three, gaze cannot
         # be translated into the layout's coordinate system.
-        "scope": result.scope,
-        "viewport": list(result.viewport),
-        "document_size": list(result.document_size),
-        "page_screens": result.page_screens,
+        "scope": result.get("scope"),
+        "viewport": list(result.get("viewport") or []),
+        "document_size": list(result.get("document_size") or []),
+        "page_screens": result.get("page_screens"),
     }
 
 
@@ -696,12 +708,17 @@ def analyse_session(
     output_dir: Path,
     capture_meta: Optional[dict] = None,
     calibration_session_id: Optional[str] = None,
+    notes: Optional[List[dict]] = None,
 ) -> dict:
     """The whole chain in one call. Returns everything the caller stores.
 
     calibration_session_id lets the chain use the calibration's measured
     gaze error: for error-aware attribution, the quality gate, and the
     heatmap's blur.
+
+    notes: what the tester typed during the recording ([{"text", "at_ms"}]).
+    Copied into pipeline_result["session_notes"] so the stored report, the
+    report page and the PDF all carry them.
 
     Raises only if the ANALYSIS fails (no gaze, unusable layout). Rendering
     failures come back in the result dict, because losing the PDF is not
@@ -731,17 +748,51 @@ def analyse_session(
         total_fixations=diag["total_fixations"],
         low_confidence_elements=diag["low_confidence_elements"],
     )
-    pipeline_result = run_agents(
-        report.metrics, quality_input,
-        labels=element_labels(layout, ui_page),
-        reliability=diag["element_reliability"] or None,
-    )
+    labels = element_labels(layout, ui_page)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    screenshot = page_screenshot(ui_page, capture_meta, page_px, output_dir, session_id)
+
+    def heatmap_for_agent() -> Optional[str]:
+        # Drawn only if the investigator asks to see it (render_report draws
+        # the report's own copy afterwards).
+        path = output_dir / f"{session_id}_agent_heatmap.png"
+        page_w = (page_px or (0, 0))[0]
+        _gaze_heatmap().generate_gaze_heatmap(
+            gaze_points, str(path), screenshot_path=screenshot,
+            layout=ui_config.layout_for_heatmap(), labels=labels, size=page_px,
+            sigma_frac=(error_px / page_w) if error_px and page_w else None, sigma_px=error_px)
+        return str(path)
+
+    pipeline_result = run_agents(
+        report.metrics, quality_input,
+        labels=labels,
+        reliability=diag["element_reliability"] or None,
+        visuals={"page": screenshot, "heatmap": heatmap_for_agent},
+    )
+    pipeline_result["session_notes"] = [
+        {"text": str(n.get("text", "")), "at_ms": int(n.get("at_ms") or 0)}
+        for n in (notes or []) if str(n.get("text", "")).strip()
+    ]
+    # Problems with the analysis itself (not findings about the page). Stored
+    # with the result so the report can show them; computed below.
+    analysis_warnings: List[str] = []
+    pipeline_result["analysis_warnings"] = analysis_warnings
+    if (capture_meta or {}).get("scope") == "document" and gaze_points and scrolled == 0:
+        # The layout spans a scrollable page but every gaze point claimed
+        # scroll_y=0. Either the participant genuinely never scrolled, or
+        # the client isn't reporting the offset -- in which case every point
+        # was attributed to the first screen and anything below it looks
+        # ignored. Said on the report, since only the reader can tell which.
+        analysis_warnings.append(
+            "No scrolling was recorded on this long page, so everything below "
+            "the first screen counts as not looked at. If the tester did "
+            "scroll, those parts of the report are unreliable."
+        )
     rendered = render_report(
         pipeline_result, report.metrics, ui_config, output_dir, session_id,
         gaze_points=gaze_points,
-        screenshot_path=page_screenshot(ui_page, capture_meta, page_px, output_dir, session_id),
+        screenshot_path=screenshot,
         page_px=page_px,
         gaze_error_px=error_px,
         page_name=((capture_meta or {}).get("final_url", "").replace("https://", "").replace("http://", "").rstrip("/")
@@ -761,18 +812,8 @@ def analyse_session(
     }
     if (capture_meta or {}).get("scope") == "document":
         result["scroll_translated_points"] = scrolled
-        if scrolled == 0 and gaze_points:
-            # The layout spans a scrollable page but every gaze point claimed
-            # scroll_y=0. Either the participant genuinely never scrolled, or
-            # the client isn't reporting the offset -- in which case every
-            # point was attributed to the first screen and anything below it
-            # looks ignored.
-            result["scroll_warning"] = (
-                "layout covers the full scrollable page, but no gaze point "
-                "carried a scroll offset. If the participant did scroll, the "
-                "client is not sending scroll_y and everything below the fold "
-                "will read as unlooked-at."
-            )
+        if analysis_warnings:
+            result["scroll_warning"] = analysis_warnings[0]
     return result
 
 

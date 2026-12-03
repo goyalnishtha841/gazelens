@@ -81,14 +81,37 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),
                                                  default=_utcnow)
+    # Tokens issued before this moment are refused (deps.get_current_user).
+    # Set on a password change, so every other signed-in device is signed
+    # out; None means every unexpired token is still good.
+    tokens_valid_after: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # When the owner proved they receive mail at `email` (a verification
+    # link, a password-reset link, or Google, which verifies it itself).
+    # None for accounts that haven't yet.
+    email_verified_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     sessions: Mapped[list["Session"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    email_tokens: Mapped[list["EmailToken"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
 
     @property
     def has_google(self) -> bool:
         return bool(self.google_sub)
+
+    @property
+    def has_password(self) -> bool:
+        return bool(self.password_hash)
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
 
 
 class Session(Base):
@@ -126,6 +149,10 @@ class Session(Base):
     # and where the screenshot went. Kept so a reader can audit which elements
     # the agents' findings were actually about.
     capture_meta: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    # Notes the tester typed during the recording: [{"text", "at_ms"}], oldest
+    # first. Saved as they are typed (POST /notes) so a crash or a closed tab
+    # doesn't lose them, and copied into the report when it is built.
+    notes: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),
                                                  default=_utcnow, index=True)
@@ -190,8 +217,36 @@ class Report(Base):
     session: Mapped["Session"] = relationship(back_populates="report")
 
 
+TOKEN_VERIFY_EMAIL = "verify_email"
+TOKEN_RESET_PASSWORD = "reset_password"
+
+
+class EmailToken(Base):
+    """A single-use link sent by email (verify the address, reset the password).
+
+    Only a SHA-256 of the token is stored: the raw token exists in the email
+    alone, so someone who reads the database can't use pending links.
+    """
+
+    __tablename__ = "email_tokens"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True,
+                                    default=lambda: _new_id("tok"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(32))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped["User"] = relationship(back_populates="email_tokens")
+
+
 __all__ = [
     "User",
+    "EmailToken",
+    "TOKEN_VERIFY_EMAIL",
+    "TOKEN_RESET_PASSWORD",
     "Session",
     "Report",
     "SESSION_STATUSES",

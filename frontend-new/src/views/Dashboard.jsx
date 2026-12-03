@@ -1,13 +1,13 @@
 import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
-import { listSessions, deleteSession } from "../api/client.js";
+import { listAllSessions, deleteSession } from "../api/client.js";
 import { Card, useCountUp } from "../components/Primitives.jsx";
 import { Reveal, StaggerGroup, StaggerItem } from "../components/Motion.jsx";
 import IrisMark from "../components/IrisMark.jsx";
 import { pageName } from "../lib/sessionData.js";
 
 const STATUS = {
-  created: { label: "Not started", tone: "text-text-secondary bg-white/[0.06]" },
+  created: { label: "Not started", tone: "text-text-secondary bg-text-primary/[0.05]" },
   calibrated: { label: "Ready to record", tone: "text-cool bg-cool/15" },
   recording: { label: "Recording", tone: "text-amber bg-amber/15" },
   processing: { label: "Building report", tone: "text-amber bg-amber/15" },
@@ -23,7 +23,7 @@ function when(iso) {
 }
 
 function StatusChip({ status }) {
-  const st = STATUS[status] || { label: status, tone: "text-text-secondary bg-white/[0.06]" };
+  const st = STATUS[status] || { label: status, tone: "text-text-secondary bg-text-primary/[0.05]" };
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium ${st.tone}`}>
       <span className={`h-1.5 w-1.5 rounded-full bg-current ${status === "processing" || status === "recording" ? "animate-pulse" : ""}`} />
@@ -35,7 +35,7 @@ function StatusChip({ status }) {
 function Tile({ label, value, tone = "text-text-primary" }) {
   const counted = useCountUp(value, 900);
   return (
-    <div className="rounded-[20px] border border-white/10 bg-surface/60 p-6 backdrop-blur">
+    <div className="rounded-[20px] border border-border bg-surface/60 p-6 backdrop-blur">
       <div className={`text-[34px] font-bold tabular-nums tracking-tight ${tone}`}>{counted}</div>
       <div className="mt-1 text-[14px] text-text-secondary">{label}</div>
     </div>
@@ -51,14 +51,15 @@ export default function Dashboard({ onNavigate, onOpenSession, hasCalibration })
   const [filter, setFilter] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [deleteError, setDeleteError] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setLoadError(null);
-    listSessions(token)
-      .then((data) => {
-        if (!cancelled) setSessions(data.sessions);
+    listAllSessions(token)
+      .then((all) => {
+        if (!cancelled) setSessions(all);
       })
       .catch((err) => {
         if (!cancelled) setLoadError(err.message || "Couldn't load sessions");
@@ -89,16 +90,19 @@ export default function Dashboard({ onNavigate, onOpenSession, hasCalibration })
 
   const handleDelete = async (sessionId) => {
     setDeletingId(sessionId);
+    setDeleteError(null);
     try {
       await deleteSession(token, sessionId);
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+    } catch (err) {
+      setDeleteError(err.message || "Couldn't delete that test. Try again.");
     } finally {
       setDeletingId(null);
       setConfirmDeleteId(null);
     }
   };
 
-  const btn = "rounded-full bg-accent font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)]";
+  const btn = "rounded-full bg-accent font-semibold text-[#050507] transition-shadow hover:brightness-110";
 
   return (
     <div className="mx-auto max-w-[1100px] px-4 py-10 sm:px-8 sm:py-14">
@@ -136,10 +140,14 @@ export default function Dashboard({ onNavigate, onOpenSession, hasCalibration })
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Search by page name"
-              className="h-11 w-full rounded-full border border-white/10 bg-surface/60 pl-11 pr-4 text-[15px] text-text-primary outline-none backdrop-blur transition-all placeholder:text-text-secondary/60 focus:border-accent/70 focus:ring-4 focus:ring-accent/15"
+              className="h-11 w-full rounded-full border border-border bg-surface/60 pl-11 pr-4 text-[15px] text-text-primary outline-none backdrop-blur transition-all placeholder:text-text-secondary/60 focus:border-accent/70 focus:ring-4 focus:ring-accent/15"
             />
           </div>
         </div>
+      )}
+
+      {deleteError && (
+        <div role="alert" className="mt-6 rounded-[16px] border border-coral/40 bg-coral/10 px-4 py-3 text-[15px] text-text-primary">{deleteError}</div>
       )}
 
       {!sessions && !loadError && (
@@ -158,7 +166,7 @@ export default function Dashboard({ onNavigate, onOpenSession, hasCalibration })
 
       {sessions?.length === 0 && (
         <Reveal>
-          <div className="relative mt-10 overflow-hidden rounded-[28px] border border-white/10 bg-surface/60 px-6 py-14 text-center backdrop-blur sm:px-12">
+          <div className="relative mt-10 overflow-hidden rounded-[28px] border border-border bg-surface/60 px-6 py-14 text-center backdrop-blur sm:px-12">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(50% 70% at 50% 0%, rgb(var(--color-accent) / 0.12), transparent 70%)" }} />
             <div className="relative">
               <div className="mx-auto flex w-fit"><IrisMark size={56} /></div>
@@ -174,8 +182,8 @@ export default function Dashboard({ onNavigate, onOpenSession, hasCalibration })
                   { n: 2, label: "Run a test", body: "Use a page while we follow your eyes.", done: false },
                   { n: 3, label: "Read the report", body: "See what was missed and how to fix it.", done: false },
                 ].map((step) => (
-                  <div key={step.n} className="rounded-[18px] border border-white/10 bg-bg/50 p-5">
-                    <span className={`flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-semibold ${step.done ? "bg-accent text-[#0A0E14]" : "bg-white/[0.07] text-text-primary"}`}>
+                  <div key={step.n} className="rounded-[18px] border border-border bg-bg/50 p-5">
+                    <span className={`flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-semibold ${step.done ? "bg-accent text-[#050507]" : "bg-text-primary/[0.05] text-text-primary"}`}>
                       {step.done ? "✓" : step.n}
                     </span>
                     <div className="mt-4 text-[16px] font-semibold text-text-primary">{step.label}</div>
@@ -201,7 +209,7 @@ export default function Dashboard({ onNavigate, onOpenSession, hasCalibration })
             <StaggerItem key={s.id}>
               <div
                 onClick={() => s.has_report && onOpenSession?.(s.id)}
-                className={`group relative h-full overflow-hidden rounded-[22px] border border-white/10 bg-surface/60 p-6 backdrop-blur transition-all duration-300 ${
+                className={`group relative h-full overflow-hidden rounded-[22px] border border-border bg-surface/60 p-6 backdrop-blur transition-all duration-300 ${
                   s.has_report
                     ? "cursor-pointer hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-[0_20px_60px_-25px_rgb(var(--color-accent)/0.45)]"
                     : "cursor-default"
@@ -224,7 +232,7 @@ export default function Dashboard({ onNavigate, onOpenSession, hasCalibration })
                   <div className="flex flex-wrap items-center gap-2 text-[13px]">
                     {s.issue_count != null ? (
                       <>
-                        <span className="rounded-full bg-white/[0.06] px-3 py-1 text-text-primary">
+                        <span className="rounded-full bg-text-primary/[0.05] px-3 py-1 text-text-primary">
                           {s.issue_count} problem{s.issue_count !== 1 ? "s" : ""}
                         </span>
                         {s.high_issue_count > 0 && (
@@ -246,7 +254,7 @@ export default function Dashboard({ onNavigate, onOpenSession, hasCalibration })
                         >
                           {deletingId === s.id ? "Deleting…" : "Delete"}
                         </button>
-                        <button onClick={() => setConfirmDeleteId(null)} className="rounded-full px-3 py-1.5 text-[13px] text-text-secondary hover:bg-white/[0.06]">
+                        <button onClick={() => setConfirmDeleteId(null)} className="rounded-full px-3 py-1.5 text-[13px] text-text-secondary hover:bg-text-primary/[0.06]">
                           Cancel
                         </button>
                       </>
@@ -255,12 +263,12 @@ export default function Dashboard({ onNavigate, onOpenSession, hasCalibration })
                         <button
                           onClick={() => setConfirmDeleteId(s.id)}
                           aria-label="Delete session"
-                          className="rounded-full px-3 py-1.5 text-[13px] text-text-secondary transition-colors hover:bg-white/[0.06] hover:text-coral"
+                          className="rounded-full px-3 py-1.5 text-[13px] text-text-secondary transition-colors hover:bg-text-primary/[0.06] hover:text-coral"
                         >
                           Delete
                         </button>
                         {s.has_report && (
-                          <button onClick={() => onOpenSession?.(s.id)} className="rounded-full border border-white/10 px-4 py-1.5 text-[13px] font-medium text-text-primary transition-colors group-hover:border-accent/50 group-hover:text-accent">
+                          <button onClick={() => onOpenSession?.(s.id)} className="rounded-full border border-border px-4 py-1.5 text-[13px] font-medium text-text-primary transition-colors group-hover:border-accent/50 group-hover:text-accent">
                             View report →
                           </button>
                         )}

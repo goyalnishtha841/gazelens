@@ -17,6 +17,7 @@ worth migrating rather than regenerating, add it -- see CONTRACT.md.
 """
 
 import argparse
+from datetime import datetime, timezone
 import sys
 
 from .db import DATABASE_URL, engine, init_db
@@ -64,10 +65,17 @@ def main() -> int:
             # created there could never log in -- /api/auth/login would 422 on
             # the address before it ever checked the password.
             email = "demo@example.com"
-            if db.query(User).filter(User.email == email).first():
+            # example.com can't receive mail, so the demo account counts as
+            # confirmed instead of nagging for a link that can never arrive.
+            now = datetime.now(timezone.utc)
+            existing = db.query(User).filter(User.email == email).first()
+            if existing:
+                if existing.email_verified_at is None:
+                    existing.email_verified_at = now
+                    db.commit()
                 print(f"demo user already exists: {email}")
             else:
-                db.add(User(email=email, full_name="Demo User",
+                db.add(User(email=email, full_name="Demo User", email_verified_at=now,
                             password_hash=hash_password("demo-password-123")))
                 db.commit()
                 print(f"demo user created: {email} / demo-password-123")

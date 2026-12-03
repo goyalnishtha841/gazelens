@@ -230,15 +230,16 @@
     <div class="card-head">
       <div>
         <div class="where">{{ issue.element_label or (issue.element_id|label) }}</div>
-        <h4>{{ issue.issue }}</h4>
+        <h4>{{ issue.issue|e }}</h4>
       </div>
       <span class="sev sev-{{ issue.severity }}">{{ SEV.get(issue.severity, issue.severity) }}</span>
     </div>
     {% if issue.explanation %}<div class="explain">{{ issue.explanation|e }}</div>{% endif %}
-    <div class="evidence">{{ issue.evidence }}</div>
-    {% if issue.also %}<div class="small">Also: {{ issue.also|join("; ") }}</div>{% endif %}
+    <div class="evidence">{{ issue.evidence|e }}</div>
+    {% if issue.also %}<div class="small">Also: {{ issue.also|join("; ")|e }}</div>{% endif %}
     {% if issue.caveat %}<div class="small"><em>{{ issue.caveat }}</em></div>{% endif %}
-    {% if issue.heuristic %}<div class="small">Design principle: {{ issue.heuristic }}</div>{% endif %}
+    {% if issue.heuristic %}<div class="small">Design principle: {{ issue.heuristic|e }}</div>{% endif %}
+    {% if issue.found_by_agent %}<div class="small"><em>Found by the AI investigator and checked against the measurements.</em></div>{% endif %}
   </div>
   {% endfor %}
 {% elif insufficient %}
@@ -274,13 +275,25 @@
 <div class="empty">No suggestions passed verification for this session.</div>
 {% endif %}
 
+{% if session_notes %}
+<div class="keep"><h2>Notes from the <span class="serif">test</span></h2>
+<p class="lead">Written by the tester while the recording was running.</p>
+{% for note in session_notes %}
+  <div class="card"><span class="num">{{ "%02d:%02d"|format(note.at_ms // 60000, (note.at_ms // 1000) % 60) }}</span> · {{ note.text|e }}</div>
+{% endfor %}
+</div>
+{% endif %}
+
 <h2>How we <span class="serif">checked</span></h2>
-<p class="lead">Four AI agents worked through this test, each building on the last.{% if llm.mode == "llm" %} Agents 1–3 wrote their text with a language model ({{ llm.model }}); the critic re-computed every number it used from the raw gaze data.{% else %} All four ran on fixed rules this time (no language model).{% endif %}</p>
+<p class="lead">{{ "Five" if agentic.enabled else "Four" }} AI agents worked through this test, each building on the last.{% if llm.mode == "llm" %} Agents 1–3 wrote their text with a language model ({{ llm.model }}); the critic re-computed every number it used from the raw gaze data.{% else %} All four ran on fixed rules this time (no language model).{% endif %}</p>
 <div class="agents">
   <div class="agent"><b>1 · Behaviour</b>Described what people did on the page.</div>
   <div class="agent"><b>2 · Evaluation</b>Checked it against usability principles: <span class="num">{{ issues|length }}</span> {{ "problem" if issues|length == 1 else "problems" }} kept.</div>
   <div class="agent"><b>3 · Recommendation</b>Drafted <span class="num">{{ recommendations_kept|length + recommendations_rejected|length }}</span> {{ "fix" if (recommendations_kept|length + recommendations_rejected|length) == 1 else "fixes" }}.</div>
   <div class="agent"><b>4 · Critic</b>Kept <span class="num">{{ recommendations_kept|length }}</span>, threw out <span class="num">{{ recommendations_rejected|length }}</span> not backed by the data.</div>
+  {% if agentic.enabled %}
+  <div class="agent"><b>5 · Investigator</b>Explored the data with <span class="num">{{ agentic.steps|length }}</span> tool {{ "call" if agentic.steps|length == 1 else "calls" }}{% if agentic.steps|selectattr("tool", "in", ["view_page", "view_heatmap"])|list %}, including looking at the page{% endif %}: <span class="num">{{ agentic.accepted|length }}</span> new {{ "finding" if agentic.accepted|length == 1 else "findings" }} passed the critic{% if agentic.rejected %}, <span class="num">{{ agentic.rejected|length }}</span> didn't{% endif %}.</div>
+  {% endif %}
 </div>
 {% if quality %}
 <div class="quality">
@@ -295,6 +308,9 @@
   <br>Too small to measure reliably at this precision: {{ quality.low_confidence_elements|map("label")|list|unique|list|truncate_list(8)|join(", ") }}.
   {% endif %}
 </div>
+{% endif %}
+{% if analysis_warnings %}
+<div class="quality"><strong>About this analysis:</strong> {{ analysis_warnings|join(" ")|e }}</div>
 {% endif %}
 {% if recommendations_rejected %}
 <div class="rejected">

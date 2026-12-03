@@ -11,7 +11,7 @@ Built on **GazeUX-Agent**, a multi-agent framework for gaze-driven UI/UX evaluat
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-iris%20landmarks-0097A7)
-![Tests](https://img.shields.io/badge/tests-938%20passing-2EE6C5)
+![Tests](https://img.shields.io/badge/tests-1099%20passing-2EE6C5)
 [![CI](https://github.com/goyalnishtha841/gazelens/actions/workflows/ci.yml/badge.svg)](https://github.com/goyalnishtha841/gazelens/actions/workflows/ci.yml)
 ![LLM](https://img.shields.io/badge/LLM-Groq%20%7C%20Claude%20(optional)-8A63D2)
 
@@ -57,7 +57,7 @@ out *why* a design failed. GazeLens does both jobs with an ordinary laptop webca
 4. **Use it normally.** Before the test starts, GazeLens checks the user is still
    sitting where they calibrated. A live gaze cursor then follows their eyes. Long
    pages scroll, and the scroll position is recorded with every frame.
-5. **Get a report.** Gaze is matched to page elements, then four agents analyse it.
+5. **Get a report.** Gaze is matched to page elements, then the agents analyse it (four rule-based agents, plus an AI investigator when an AI key is set).
    The report has a verdict, a heatmap, an eye path, per-element charts, what to fix
    and how, and a downloadable PDF.
 
@@ -74,7 +74,7 @@ metrics and throws out anything it can't confirm.
 | 🌐 **Any website** | Playwright captures the full page and detects elements; gaze is mapped through scrolling to the whole document |
 | 🖼️ **Screenshots and mock-ups** | Upload an image; OCR (RapidOCR) reads its text and OpenCV finds its shapes, so buttons, fields, menus, images and text are boxed and named automatically for the tester to check. Found 30 of 32 hand-labelled elements (94%) on the five sample pages |
 | 📊 **Per-element metrics** | Dwell time, time to first look, fixation count, revisits and scanpath for every element |
-| 🤖 **Four-agent analysis** | Behaviour → Evaluation → Recommendation → Critic, with optional LLM writing (Groq or Claude) that the critic must verify |
+| 🤖 **Agentic analysis** | Behaviour → Evaluation → Recommendation → Critic, then (with an AI key) an Investigator agent that explores the data and looks at the page and heatmap with tools; the critic re-checks every claim and sends rejected findings back for revision |
 | 🛡️ **Honest by design** | A quality gate blocks findings when tracking is unreliable, and elements smaller than the measured error are flagged as indicative |
 | 🔥 **Report visuals** | Heatmap over the real page (blur = measured error), an eye path built from real fixations, attention bars and a first-look timeline |
 | 📄 **PDF reports** | Branded, print-ready PDF with the verdict, visuals, problems, fixes and a "how we checked" audit |
@@ -95,10 +95,10 @@ metrics and throws out anything it can't confirm.
 |---|---|
 | End-to-end app (calibrate → test → report → PDF) | ✅ Works locally (API + web app on one machine) |
 | Eye-tracking precision | ✅ ~65 px median on held-out dots, **measured on one participant**; multi-participant pilot not yet run |
-| Tests and CI | ✅ 938 backend tests in 10 suites and an end-to-end check over real HTTP; ruff, frontend build and API image build run on every push and PR (GitHub Actions) |
+| Tests and CI | ✅ 1099 backend tests in 13 suites and an end-to-end check over real HTTP; ruff, frontend build and API image build run on every push and PR (GitHub Actions) |
 | Security | ✅ Login on every route (password or Google), strong-password rules, owner-scoped data, login rate limiting, private-address blocking for URL capture (including redirects), camera consent |
 | What can be tested | ✅ Five sample pages, any live website, and uploaded screenshots or mock-ups with automatic element detection |
-| Agents | ✅ Rule-based findings with optional LLM wording that the critic re-verifies. A fixed four-step chain, not yet tool-using or iterative |
+| Agents | ✅ Rule-based findings, plus (with an AI key) a tool-using Investigator agent with vision and a critic → revise loop. No memory across participants yet |
 | Hosting | ⏳ Deploy config is ready (API image, Vercel config, [DEPLOY.md](DEPLOY.md)) but nothing is hosted: the API needs ~2 GB RAM, which free tiers don't offer |
 | Product features | ⏳ One person tests at a time; no studies, shareable participant links or aggregated results yet |
 
@@ -136,6 +136,8 @@ flowchart LR
     H1 --> H2[2 · Evaluation]
     H2 --> H3[3 · Recommendation]
     H3 --> H4[4 · Critic<br/>re-verifies every claim]
+    H4 --> H5[5 · Investigator<br/>tools + vision, AI key only]
+    H5 -->|critic re-checks,<br/>sends back for revision| H4
     H4 --> I[Consolidation]
     I --> R[Report<br/>heatmap · eye path · PDF]
 ```
@@ -192,7 +194,8 @@ time to first fixation, fixation and revisit counts, and the scanpath.
 | 2 · Evaluation | Maps behaviour to usability heuristics with a severity | also explains each issue for this specific page |
 | 3 · Recommendation | Template fixes per issue | writes one specific fix per issue, naming the element |
 | 4 · Critic | Re-derives every cited metric and every number in the text; rejects what it can't confirm | **always deterministic, never calls an LLM** |
-| Consolidation | One issue and one fix per element, readable names, caveats on elements smaller than the gaze error | unchanged |
+| 5 · Investigator | Off without a key | **runs only with a key**: explores the session with tools (element metrics, eye path, the rules' findings, and with Claude the page screenshot and heatmap), then submits extra findings. The critic re-derives every number; rejected findings go back with reasons for up to 2 revisions; a finding no rule backs is capped at Medium |
+| Consolidation | One issue and one fix per element, readable names, caveats on elements smaller than the gaze error | unchanged; investigator findings are marked "found by the AI investigator" |
 
 **6. Reports** (`backend/reports`).
 The heatmap is gaze density over the page screenshot, blurred by the measured error
@@ -464,6 +467,18 @@ and the rule-based output is used instead. API errors and malformed replies also
 back to the rules. Each report records the mode, provider, model and an audit of
 rejections (`pipeline_result["llm"]`), shown under *How we checked* in the PDF.
 
+**The investigator (Agent 5).** With a key set, an LLM agent then investigates the session
+in a tool-use loop (`backend/agents/investigator.py`): it lists the elements, inspects any
+of them, follows the eye path, reads the rules' findings and, with Claude, views the page
+screenshot and the gaze heatmap. It submits findings with structured claims; the critic
+(`agent4_critic.check_agent_finding`) requires each to cite its own element's metrics and
+recomputes every number, and rejected findings go back to the agent with the reasons, up to
+2 revision rounds. Accepted findings join the report as issues and fixes, marked as found by
+the investigator; severity no rule backs is capped at Medium. Its trace (tool calls, rounds,
+accepted, rejected) is stored as `pipeline_result["agentic"]` and shown on the report.
+Limits: 12 model calls and about 4 minutes per report; any failure keeps the rule-based report.
+Groq runs it text-only (no page images).
+
 ---
 
 ## Using GazeLens
@@ -482,6 +497,9 @@ rejections (`pipeline_result["llm"]`), shown under *How we checked* in the PDF.
 | **AI Insights** | The agent pipeline with live counts, and every finding with its fix |
 | **Reports** | Gallery of reports with heatmap previews and PDF downloads |
 | **System status** | Server, face detection and calibration health |
+| **Account settings** | Change your name or password (signs out other devices), or delete your account and all its data |
+| **Email** | Confirmation link at sign-up, "Forgot password?" reset links, and a notice when the password changes (any SMTP provider; see [DEPLOY.md](DEPLOY.md)) |
+| **Privacy** | What is collected from the webcam and kept, who can see it, and how to delete it |
 
 ---
 
@@ -510,13 +528,17 @@ Interactive docs at <http://localhost:8000/docs> once the API is running.
 | Endpoint | Description |
 |---|---|
 | `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/google`, `GET /api/auth/config`, `GET /api/auth/me` | Accounts (email + password, or Google) |
+| `PATCH /api/auth/me`, `POST /api/auth/me/password`, `DELETE /api/auth/me` | Change name; change password (older tokens stop working); delete the account and all its files |
+| `POST /api/auth/verify-email`, `POST /api/auth/verify-email/resend` | Confirm the email address from the emailed link; send the link again |
+| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Email a one-hour, single-use reset link; set a new password with it (signs out other devices) |
 | `POST /api/calibration/sessions`, `…/{id}/samples`, `…/{id}/complete` | Calibration capture |
 | `POST /api/gaze/models/{id}/train`, `…/validate`, `…/estimate` | Train, precision check, estimate |
 | `POST /api/gaze/models/{id}/position-check` | Before a test: has the user moved since calibrating? |
-| `POST /api/render/capture` | Screenshot a URL and detect its elements |
+| `POST /api/render/capture` | Screenshot a URL and detect its elements; returns a `capture_id` for starting the test on that exact capture |
 | `POST /api/render/detect-image` | Suggest element boxes for an uploaded screenshot (nothing stored) |
 | `GET /api/sessions/meta/test-uis` | List the sample pages |
-| `POST /api/sessions` | Create a test (sample page, URL, or uploaded image with its boxes) |
+| `POST /api/sessions` | Create a test (sample page, URL with its preview `capture_id`, or uploaded image with its boxes). A URL that can't be captured is refused |
+| `POST /api/sessions/{id}/notes` | Save a note typed during the recording (shown on the report and in the PDF) |
 | `POST /api/sessions/{id}/calibration` | Link a calibration and train the gaze model |
 | `POST /api/sessions/{id}/gaze/frame` | One webcam frame → one gaze point (with scroll offset) |
 | `POST /api/sessions/{id}/finalize` | Run attribution, agents and report rendering |
@@ -535,14 +557,17 @@ Each backend module documents its own contract in its `CONTRACT.md`.
 
 ## Testing
 
-The backend has **938 tests** across 10 suites. None needs a webcam, model weights or
+The backend has **1099 tests** across 13 suites. None needs a webcam, model weights or
 an API key: the detector is stubbed, gaze models train on synthetic sessions, the
 LLM and Google's token check are faked, and screenshot detection runs on a drawn page. Each suite runs from its own folder:
 
 ```bash
-cd backend/agents          && python test_agents.py           #  89  agents, gate, consolidation
-cd backend/agents          && python test_llm_agents.py       #  37  LLM mode + critic rejections
-cd backend/api             && python test_api.py              # 211  sessions, uploads, Google sign-in, sign-up rules, crash recovery, config
+cd backend/agents          && python test_agents.py           #  90  agents, gate, consolidation
+cd backend/agents          && python test_llm_agents.py       #  38  LLM mode + critic rejections
+cd backend/agents          && python test_investigator.py     #  40  investigator: tool loop, vision, critic → revise, limits, Groq
+cd backend/api             && python test_api.py              # 214  sessions, uploads, Google sign-in, sign-up rules, crash recovery, config
+cd backend/api             && python test_workflows.py        #  76  preview reuse, notes, full deletion, account settings, scroll warning, investigator in a real report
+cd backend/api             && python test_email.py            #  41  confirm email, forgot/reset password, notices, SMTP, Google pre-hijack
 cd backend/api             && python test_route_auth.py       #  72  login + owner checks on every route
 cd backend/api             && python test_admin.py            #  26  admin page access + data
 cd backend/attribution     && python test_attribution.py      #  95  fixations → metrics
@@ -567,7 +592,7 @@ including a real server restart, and the login lockout. Real accounts and
 participant data are never touched.
 
 ```bash
-python scripts/e2e_check.py --web       # 120 checks; --offline (76) skips the web app and live websites
+python scripts/e2e_check.py --web       # 122 checks; --offline (76) skips the web app and live websites
 ```
 
 The calibration's eye features are synthetic (there's no webcam in an automated
@@ -630,8 +655,9 @@ Model weights and datasets are kept out of git:
   very small or stylised fonts can be misread; any box can be renamed or redrawn.
 - **One person per test.** There are no studies, shareable participant links or
   results aggregated across people yet.
-- **The agents follow a fixed chain.** Rules decide every finding and severity; an LLM,
-  when enabled, only writes the wording, and the critic checks it.
+- **Rules still lead.** Rules decide every high-severity finding; the investigator can add
+  findings only up to Medium, only with numbers the critic re-derives, and only with an AI
+  key. It has no memory across tests or participants yet.
 - **Not hosted.** It runs locally. The deploy config is ready ([DEPLOY.md](DEPLOY.md)),
   but the API needs ~2 GB RAM, so it needs a paid host. Webcam access needs HTTPS
   anywhere except `localhost`.
@@ -645,6 +671,7 @@ Model weights and datasets are kept out of git:
 - [x] Webcam gaze pipeline with calibration, precision check and quality gate
 - [x] Gaze-to-element attribution and metrics
 - [x] Four-agent analysis with a deterministic critic
+- [x] Agentic investigator: tool use, vision on the page and heatmap, critic → revise loop
 - [x] Optional LLM writing (Groq / Claude) verified by the critic
 - [x] Arbitrary-URL testing with full-page scrolling
 - [x] Heatmap, eye path and branded PDF reports
@@ -663,11 +690,13 @@ Model weights and datasets are kept out of git:
 - [ ] Multi-participant pilot study and results
 - [ ] Studies: shareable participant links, consent, tasks, results aggregated across people
 - [ ] Gaze tracking in the browser (MediaPipe in WebAssembly), so webcam frames never leave the device
-- [ ] Agentic analysis: tool-using agents, a critic → revise loop, a vision model on the page and heatmap, memory across participants
+- [ ] Agent memory across tests and participants (needs studies with several people)
 - [ ] Chrome extension: test live pages with exact element positions and recorded clicks
 - [ ] Production hosting: HTTPS host, Postgres, job queue, error tracking, backups
 - [ ] Head-movement compensation during sessions
-- [ ] Password reset, account settings and "delete my data"
+- [x] Account settings: change name and password, delete account with all its data
+- [x] Email: address confirmation, password reset, password-changed notices (any SMTP provider)
+- [x] Privacy notice describing the actual data handling
 
 ---
 

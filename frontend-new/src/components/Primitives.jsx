@@ -35,7 +35,7 @@ export function useCountUp(target, durationMs = 900) {
 export function Card({ children, className = "", ...rest }) {
   return (
     <div
-      className={`group rounded-[20px] border border-border bg-surface/80 p-6 backdrop-blur-sm transition-all duration-300 hover:border-accent/30 hover:shadow-[0_0_0_1px_rgb(var(--color-accent)/0.12),0_0_40px_-14px_rgb(var(--color-accent)/0.5)] ${className}`}
+      className={`group rounded-[20px] border border-border bg-surface/80 p-6 backdrop-blur-sm transition-all duration-300 hover:border-accent/30 hover:brightness-110 ${className}`}
       {...rest}
     >
       {children}

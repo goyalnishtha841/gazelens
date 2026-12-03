@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import { findUsableCalibration, screenMatches } from "./api/calibration.js";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import Nav from "./components/Nav.jsx";
 import PageTransition from "./components/PageTransition.jsx";
+import LeaveTestDialog from "./components/LeaveTestDialog.jsx";
 import Landing from "./views/Landing.jsx";
 import SignIn from "./views/SignIn.jsx";
 import SignUp from "./views/SignUp.jsx";
@@ -16,6 +18,11 @@ import GazeMap from "./views/GazeMap.jsx";
 import Analytics from "./views/Analytics.jsx";
 import Insights from "./views/Insights.jsx";
 import Reports from "./views/Reports.jsx";
+import Account from "./views/Account.jsx";
+import ForgotPassword from "./views/ForgotPassword.jsx";
+import EmailLink from "./views/EmailLink.jsx";
+import Privacy from "./views/Privacy.jsx";
+import VerifyBanner from "./components/VerifyBanner.jsx";
 
 const VIEWS = {
   dashboard: Dashboard,
@@ -30,7 +37,13 @@ const VIEWS = {
 // starting a new test needs a usable calibration, and that is restored from
 // the server on load rather than forgotten on every refresh.
 function PublicArea() {
-  const [authView, setAuthView] = useState("landing"); // landing | signin | signup
+  const [authView, setAuthView] = useState("landing"); // landing | signin | signup | forgot | privacy
+  const [privacyBack, setPrivacyBack] = useState("landing");
+  const showPrivacy = () => {
+    setPrivacyBack(authView);
+    setAuthView("privacy");
+    window.scrollTo(0, 0);
+  };
 
   return (
     <div className="min-h-screen bg-bg text-text-primary">
@@ -39,12 +52,18 @@ function PublicArea() {
       )}
       <PageTransition viewKey={authView}>
         {authView === "signin" && (
-          <SignIn onSwitchToSignup={() => setAuthView("signup")} onBackToHome={() => setAuthView("landing")} />
+          <SignIn onSwitchToSignup={() => setAuthView("signup")} onBackToHome={() => setAuthView("landing")}
+            onForgotPassword={() => setAuthView("forgot")} />
         )}
         {authView === "signup" && (
-          <SignUp onSwitchToSignin={() => setAuthView("signin")} onBackToHome={() => setAuthView("landing")} />
+          <SignUp onSwitchToSignin={() => setAuthView("signin")} onBackToHome={() => setAuthView("landing")}
+            onShowPrivacy={showPrivacy} />
         )}
-        {authView === "landing" && <Landing onNavigate={() => setAuthView("signin")} />}
+        {authView === "forgot" && (
+          <ForgotPassword onBackToSignin={() => setAuthView("signin")} onBackToHome={() => setAuthView("landing")} />
+        )}
+        {authView === "privacy" && <Privacy onBack={() => setAuthView(privacyBack)} />}
+        {authView === "landing" && <Landing onNavigate={() => setAuthView("signin")} onShowPrivacy={showPrivacy} />}
       </PageTransition>
     </div>
   );
@@ -65,6 +84,19 @@ function AuthenticatedApp() {
   const restoring = useRef(null);
   const [restoreDone, setRestoreDone] = useState(false);
   const [, setWindowSize] = useState(null);
+  // Set by LiveSession while a test is recording ({ finish, discard }), so
+  // leaving it is a choice rather than an accident. `pendingLeave` is what the
+  // user was trying to do when the dialog opened.
+  const leaveGuard = useRef(null);
+  const [pendingLeave, setPendingLeave] = useState(null);
+  const registerLeaveGuard = useCallback((guard) => { leaveGuard.current = guard; }, []);
+  const guarded = (action) => (...args) => {
+    if (leaveGuard.current) {
+      setPendingLeave(() => () => action(...args));
+      return;
+    }
+    action(...args);
+  };
 
   // Pick up the latest calibration that would still work here, so a reload
   // or a fresh sign-in doesn't mean sitting through the setup again.
@@ -99,7 +131,7 @@ function AuthenticatedApp() {
     setView("calibration");
   };
 
-  const navigate = async (target) => {
+  const navigateNow = async (target) => {
     setOpenSessionId(null);
     if (target === "calibration") {
       const from = view === "calibration" ? "home" : view;
@@ -116,6 +148,9 @@ function AuthenticatedApp() {
     }
     setView(target);
   };
+  const navigate = guarded(navigateNow);
+  const openSession = guarded(setOpenSessionId);
+  const signOut = guarded(logout);
 
   if (view === "calibration") {
     return (
@@ -133,69 +168,101 @@ function AuthenticatedApp() {
   if (openSessionId) {
     body = <SessionReport sessionId={openSessionId} onBack={() => setOpenSessionId(null)} />;
   } else if (view === "home") {
-    body = <Home onNavigate={navigate} onOpenSession={setOpenSessionId} hasCalibration={calibrationStatus} />;
+    body = <Home onNavigate={navigate} onOpenSession={openSession} hasCalibration={calibrationStatus} />;
   } else if (view === "session") {
     body = (
       <LiveSession
         calibrationSessionId={hasCalibration ? calibration.id : null}
         onNavigate={navigate}
+        registerLeaveGuard={registerLeaveGuard}
         onSessionEnd={(sessionId) => {
           setOpenSessionId(sessionId);
           setView("dashboard");
         }}
       />
     );
+  } else if (view === "account") {
+    body = <Account onNavigate={navigate} />;
+  } else if (view === "privacy") {
+    body = <Privacy onBack={() => navigate("account")} />;
   } else if (view === "status") {
     body = <SystemStatus hasCalibration={calibrationStatus} onNavigate={navigate} />;
   } else if (view === "dashboard") {
     body = (
       <Dashboard
         onNavigate={navigate}
-        onOpenSession={setOpenSessionId}
+        onOpenSession={openSession}
         hasCalibration={hasCalibration}
       />
     );
   } else {
     const Active = VIEWS[view] ?? Dashboard;
-    body = <Active onNavigate={navigate} onOpenSession={setOpenSessionId} />;
+    body = <Active onNavigate={navigate} onOpenSession={openSession} />;
   }
 
   return (
     <div className="relative isolate min-h-screen bg-bg text-text-primary">
-      <AppBackdrop />
-      <Nav active={openSessionId ? null : view} onNavigate={navigate} onLogout={logout} />
+      <Nav active={openSessionId ? null : view} onNavigate={navigate} onLogout={signOut} />
+      {view !== "session" && <VerifyBanner />}
       <PageTransition viewKey={openSessionId ? `report-${openSessionId}` : view}>{body}</PageTransition>
+      <AnimatePresence>
+        {pendingLeave && (
+          <LeaveTestDialog
+            onStay={() => setPendingLeave(null)}
+            onFinish={async () => {
+              setPendingLeave(null);
+              // Ends the recording and opens its report (LiveSession.onSessionEnd).
+              await leaveGuard.current?.finish();
+            }}
+            onDiscard={async () => {
+              const next = pendingLeave;
+              await leaveGuard.current?.discard();
+              leaveGuard.current = null;
+              setPendingLeave(null);
+              next();
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-/** The landing page's atmosphere for signed-in pages: a soft teal glow at
- *  the top and a faint dot grid fading out downwards. Static on purpose --
- *  nothing should move behind a recording or a report. */
-function AppBackdrop() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
-      <div className="absolute inset-x-0 top-0 h-[520px]" style={{ background: "radial-gradient(55% 70% at 50% 0%, rgb(var(--color-accent) / 0.10), transparent 70%)" }} />
-      <div
-        className="absolute inset-0"
-        style={{
-          backgroundImage: "radial-gradient(rgb(var(--color-text-secondary) / 0.16) 1px, transparent 1px)",
-          backgroundSize: "30px 30px",
-          maskImage: "linear-gradient(to bottom, black, transparent 75%)",
-          WebkitMaskImage: "linear-gradient(to bottom, black, transparent 75%)",
-        }}
-      />
-    </div>
-  );
+
+// Links in our emails: /?verify=<token> or /?reset=<token> (backend/api/mailer.py).
+function readEmailLink() {
+  const params = new URLSearchParams(window.location.search);
+  for (const kind of ["verify", "reset"]) {
+    const token = params.get(kind);
+    if (token) return { kind, token };
+  }
+  return null;
 }
 
 function AppShell() {
   const { user, loading } = useAuth();
+  const [emailLink, setEmailLink] = useState(readEmailLink);
 
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg">
         <div className="h-2 w-2 animate-pulse rounded-full bg-accent" />
+      </div>
+    );
+  }
+
+  if (emailLink) {
+    return (
+      <div className="min-h-screen bg-bg text-text-primary">
+        <EmailLink
+          kind={emailLink.kind}
+          token={emailLink.token}
+          onDone={() => {
+            // Drop the token from the address bar and history.
+            window.history.replaceState(null, "", window.location.pathname);
+            setEmailLink(null);
+          }}
+        />
       </div>
     );
   }

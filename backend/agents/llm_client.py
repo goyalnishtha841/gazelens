@@ -2,7 +2,8 @@
 llm_client.py
 
 The one place the agent chain talks to an LLM. Agents 1-3 call
-`complete_json()`; Agent 4 (the critic) never does -- it stays
+`complete_json()`; Agent 5 (investigator.py) runs a tool-use loop on the same
+client (get_client/provider_name/model_name). Agent 4 (the critic) never calls it -- it stays
 deterministic and re-checks whatever the LLM wrote.
 
 LLM mode is OFF unless an API key is present, so tests, CI and offline use
@@ -36,6 +37,11 @@ log = logging.getLogger(__name__)
 DEFAULT_MODELS = {"anthropic": "claude-opus-5-5", "groq": "openai/gpt-oss-120b"}
 DEFAULT_EFFORT = "medium"
 MAX_TOKENS = 16000
+# Both SDKs retry 429s and 5xx with backoff, honouring the server's
+# retry-after. More than their default 2, because one report makes several
+# calls in a row and free tiers (Groq: 8,000 tokens a minute) hit the
+# per-minute limit mid-report; waiting a few seconds beats losing the step.
+MAX_RETRIES = 6
 
 # Shared by every LLM agent. Each claim names one number the text relies
 # on, so the critic can recompute it from the raw session instead of
@@ -108,10 +114,10 @@ def get_client() -> Any:
     try:
         if provider == "anthropic":
             import anthropic
-            _client = anthropic.Anthropic()
+            _client = anthropic.Anthropic(max_retries=MAX_RETRIES)
         elif provider == "groq":
             import groq
-            _client = groq.Groq()
+            _client = groq.Groq(max_retries=MAX_RETRIES)
     except ImportError:
         log.warning("%s API key is set but its package is not installed "
                     "(pip install %s); using rule-based agents", provider, provider)

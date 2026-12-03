@@ -33,7 +33,7 @@ from orchestrator import run_pipeline
 
 PIPELINE_KEYS = {"session_id", "quality", "element_labels", "behavior_summary", "issues",
                  "issues_raw", "recommendations_kept", "recommendations_raw",
-                 "recommendations_rejected", "llm"}
+                 "recommendations_rejected", "llm", "agentic"}
 
 # ignored_cta_session: checkout_button has 0.4s dwell of 20s (2.0%), TTFF 8.4s.
 GOOD_NARRATIVE = {
@@ -68,10 +68,19 @@ class FakeClient:
         self.error, self.stop_reason, self.calls = error, stop_reason, []
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
 
+    @property
+    def structured(self):
+        """Agents 1-3's calls (the investigator's tool-using calls excluded)."""
+        return [c for c in self.calls if "tools" not in c]
+
     def _create(self, **kwargs):
         self.calls.append(kwargs)
         if self.error:
             raise self.error
+        if "tools" in kwargs:
+            # The investigator (test_investigator.py covers it): finish with nothing new.
+            return SimpleNamespace(stop_reason="tool_use", content=[SimpleNamespace(
+                type="tool_use", id="t1", name="submit_findings", input={"findings": []})])
         answer = next(v for k, v in self.answers.items() if k in kwargs["system"])
         return SimpleNamespace(stop_reason=self.stop_reason,
                                content=[SimpleNamespace(type="text", text=json.dumps(answer))])
@@ -89,6 +98,11 @@ class FakeGroqClient(FakeClient):
         self.calls.append(kwargs)
         if self.error:
             raise self.error
+        if "tools" in kwargs:
+            call = SimpleNamespace(id="c1", function=SimpleNamespace(
+                name="submit_findings", arguments='{"findings": []}'))
+            message = SimpleNamespace(content="", tool_calls=[call])
+            return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="tool_calls")])
         system = kwargs["messages"][0]["content"]
         answer = next(v for k, v in self.answers.items() if k in system)
         message = SimpleNamespace(content=json.dumps(answer))
@@ -115,11 +129,13 @@ def run(check):
     check("mode and model reported", result["llm"]["mode"] == "llm"
           and result["llm"]["provider"] == "anthropic"
           and result["llm"]["model"] == llm_client.DEFAULT_MODELS["anthropic"])
-    check("three LLM calls (agents 1-3), none from the critic", len(fake.calls) == 3)
+    check("three LLM calls (agents 1-3), none from the critic", len(fake.structured) == 3)
+    check("then the investigator ran and finished", result["agentic"]["enabled"]
+          and result["agentic"]["rounds"] == 1 and result["agentic"]["stopped"] == "finished")
     check("requests use structured JSON output",
-          all(c["output_config"]["format"]["type"] == "json_schema" for c in fake.calls))
+          all(c["output_config"]["format"]["type"] == "json_schema" for c in fake.structured))
     check("prompts carry the readable label, not just the id",
-          all("Checkout button" in c["messages"][0]["content"] for c in fake.calls))
+          all("Checkout button" in c["messages"][0]["content"] for c in fake.structured))
     check("verified narrative kept", result["behavior_summary"]["narrative"] == GOOD_NARRATIVE["narrative"])
     check("verified explanation reaches the consolidated issue",
           result["issues"][0]["explanation"] in {e["explanation"] for e in GOOD_EXPLANATIONS["explanations"]})
@@ -190,11 +206,11 @@ def run(check):
     groq_fake = FakeGroqClient()
     llm_client.set_client(groq_fake, provider="groq")
     g = run_pipeline(ignored_cta_session)
-    call = groq_fake.calls[0]
+    call = groq_fake.structured[0]
     check("Groq: provider and default model reported",
           g["llm"]["provider"] == "groq" and g["llm"]["model"] == "openai/gpt-oss-120b")
     check("Groq: strict JSON-schema output requested",
-          len(groq_fake.calls) == 3
+          len(groq_fake.structured) == 3
           and call["response_format"]["type"] == "json_schema"
           and call["response_format"]["json_schema"]["strict"] is True)
     check("Groq: reasoning kept out of the reply",

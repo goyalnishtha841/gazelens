@@ -33,7 +33,7 @@ export default function Nav({ active, onNavigate, onSignIn, onLogout, loggedOut 
 
   return (
     <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5 sm:pt-4">
-      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 rounded-full border border-white/10 bg-surface/70 py-2 pl-5 pr-2 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 rounded-full border border-border bg-surface/70 py-2 pl-5 pr-2 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.28)] backdrop-blur-xl">
         <button onClick={() => onNavigate("home")} aria-label="GazeLens home" className="shrink-0">
           <Wordmark large />
         </button>
@@ -50,7 +50,7 @@ export default function Nav({ active, onNavigate, onSignIn, onLogout, loggedOut 
               {active === l.id && (
                 <motion.span
                   layoutId="app-nav-pill"
-                  className="absolute inset-0 -z-10 rounded-full bg-white/[0.07] ring-1 ring-white/10"
+                  className="absolute inset-0 -z-10 rounded-full bg-text-primary/[0.05] ring-1 ring-border"
                   transition={{ type: "spring", stiffness: 380, damping: 32 }}
                 />
               )}
@@ -62,7 +62,7 @@ export default function Nav({ active, onNavigate, onSignIn, onLogout, loggedOut 
         <div className="flex items-center gap-2">
           <button
             onClick={() => onNavigate("session")}
-            className="hidden rounded-full bg-accent px-5 py-2.5 text-[14px] font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_24px_-4px_rgb(var(--color-accent)/0.7)] sm:inline"
+            className="hidden rounded-full bg-accent px-5 py-2.5 text-[14px] font-semibold text-[#050507] transition-shadow hover:brightness-110 sm:inline"
           >
             New test
           </button>
@@ -70,7 +70,7 @@ export default function Nav({ active, onNavigate, onSignIn, onLogout, loggedOut 
             <button
               onClick={() => setMenuOpen((v) => !v)}
               aria-label="Account menu"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-accent/30 to-cool/30 text-[14px] font-semibold text-text-primary"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-gradient-to-br from-accent/30 to-cool/30 text-[14px] font-semibold text-text-primary"
             >
               {initials}
             </button>
@@ -78,11 +78,12 @@ export default function Nav({ active, onNavigate, onSignIn, onLogout, loggedOut 
               <motion.div
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="absolute right-0 top-12 w-52 overflow-hidden rounded-[16px] border border-white/10 bg-surface/95 p-1.5 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.8)] backdrop-blur-xl"
+                className="absolute right-0 top-12 w-52 overflow-hidden rounded-[16px] border border-border bg-surface/95 p-1.5 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.3)] backdrop-blur-xl"
               >
                 {user?.full_name && <div className="truncate px-3 pt-2 text-[14px] font-medium text-text-primary">{user.full_name}</div>}
                 {user?.email && <div className="truncate px-3 py-2 text-[12px] text-text-secondary">{user.email}</div>}
                 {[
+                  { label: "Account settings", onClick: () => onNavigate("account") },
                   { label: "Recalibrate", onClick: () => onNavigate("calibration") },
                   { label: "System status", onClick: () => onNavigate("status") },
                   { label: "Sign out", onClick: () => onLogout?.(), muted: true },
@@ -90,7 +91,7 @@ export default function Nav({ active, onNavigate, onSignIn, onLogout, loggedOut 
                   <button
                     key={item.label}
                     onClick={() => { item.onClick(); setMenuOpen(false); }}
-                    className={`block w-full rounded-[10px] px-3 py-2 text-left text-[14px] hover:bg-white/[0.06] ${item.muted ? "text-text-secondary" : "text-text-primary"}`}
+                    className={`block w-full rounded-[10px] px-3 py-2 text-left text-[14px] hover:bg-text-primary/[0.06] ${item.muted ? "text-text-secondary" : "text-text-primary"}`}
                   >
                     {item.label}
                   </button>
@@ -112,11 +113,18 @@ export default function Nav({ active, onNavigate, onSignIn, onLogout, loggedOut 
  */
 function PublicNav({ onSignIn }) {
   const [scrolled, setScrolled] = useState(false);
+  const [overDark, setOverDark] = useState(false);
   const [current, setCurrent] = useState(null);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    // Apple-style adaptive bar: dark while the content under it is one of the
+    // dark showcase sections, light over the light ones.
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24);
+      const under = document.elementFromPoint(window.innerWidth / 2, 88);
+      setOverDark(Boolean(under?.closest(".dark")));
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
 
@@ -143,9 +151,9 @@ function PublicNav({ onSignIn }) {
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color,backdrop-filter] duration-300 ${
+      className={`${overDark ? "dark " : ""}fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color,backdrop-filter] duration-300 ${
         scrolled || open
-          ? "border-white/[0.06] bg-bg/70 backdrop-blur-xl"
+          ? "border-border bg-bg/70 backdrop-blur-xl"
           : "border-transparent bg-transparent"
       }`}
     >
@@ -170,7 +178,7 @@ function PublicNav({ onSignIn }) {
                 {current === l.href && (
                   <motion.span
                     layoutId="public-nav-dot"
-                    className="absolute bottom-0 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent shadow-[0_0_8px_rgb(var(--color-accent))]"
+                    className="absolute bottom-0 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent"
                     transition={{ type: "spring", stiffness: 380, damping: 32 }}
                   />
                 )}
@@ -185,7 +193,7 @@ function PublicNav({ onSignIn }) {
           </button>
           <button
             onClick={onSignIn}
-            className="rounded-full bg-accent px-5 py-2.5 font-display text-[15px] font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_24px_-4px_rgb(var(--color-accent)/0.7)]"
+            className="rounded-full bg-accent px-5 py-2.5 font-display text-[15px] font-semibold text-[#050507] transition-shadow hover:brightness-110"
           >
             Get started
           </button>
@@ -193,7 +201,7 @@ function PublicNav({ onSignIn }) {
             onClick={() => setOpen((v) => !v)}
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-text-primary transition-colors hover:bg-white/[0.07] lg:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-text-primary transition-colors hover:bg-text-primary/[0.06] lg:hidden"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
@@ -211,12 +219,12 @@ function PublicNav({ onSignIn }) {
         >
           {PUBLIC_LINKS.map((l) => (
             <a key={l.href} href={l.href} onClick={() => setOpen(false)}
-              className="block rounded-[14px] px-4 py-3 font-display text-[16px] font-medium text-text-primary hover:bg-white/[0.06]">
+              className="block rounded-[14px] px-4 py-3 font-display text-[16px] font-medium text-text-primary hover:bg-text-primary/[0.06]">
               {l.label}
             </a>
           ))}
-          <div className="mt-1 border-t border-white/10 p-2 pt-3">
-            <button onClick={onSignIn} className="w-full rounded-full border border-white/10 py-2.5 font-display text-[15px] font-medium text-text-primary">Sign in</button>
+          <div className="mt-1 border-t border-border p-2 pt-3">
+            <button onClick={onSignIn} className="w-full rounded-full border border-border py-2.5 font-display text-[15px] font-medium text-text-primary">Sign in</button>
           </div>
         </motion.nav>
       )}

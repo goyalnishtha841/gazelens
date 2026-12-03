@@ -110,6 +110,8 @@ def merge_issues(
             "caveat": caveat,
             # LLM mode: the critic-verified plain-English explanation, if any
             "explanation": next((i.get("explanation") for i in group if i.get("explanation")), None),
+            # True when the investigator (Agent 5) contributed to this issue
+            "found_by_agent": any(i.get("source") == "agent" for i in group),
         })
     merged.sort(key=lambda i: (-_rank(i["severity"]), i["element_label"]))
     return merged

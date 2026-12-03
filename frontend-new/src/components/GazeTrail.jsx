@@ -66,8 +66,8 @@ export function GazeTrailDecorative({ seed = 7, points: count = 6, className = "
   const dotSize = large ? "h-4 w-4" : "h-1.5 w-1.5";
   const headSize = large ? "h-7 w-7" : "h-2.5 w-2.5";
   const headGlow = large
-    ? "shadow-[0_0_28px_6px_currentColor]"
-    : "shadow-[0_0_12px_2px_currentColor]";
+    ? ""
+    : "";
   const animationStyle = edgeToEdge
     ? { animation: `${name} ${duration}s ease-in-out infinite alternate` }
     : { animation: `${name} ${duration}s ease-in-out infinite` };

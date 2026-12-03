@@ -103,6 +103,12 @@ same file without secrets. Go through it once and copy these to the hosts:
       `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`
 - [ ] `GAZELENS_CORS_ORIGINS`: the web app's address, e.g. `https://gazelens.vercel.app`
 - [ ] `GOOGLE_CLIENT_ID`: the same client ID as locally (if you use Google sign-in)
+- [ ] Email, so people can confirm their address and reset a forgotten password:
+      `GAZELENS_SMTP_HOST`, `GAZELENS_SMTP_PORT`, `GAZELENS_SMTP_USER`,
+      `GAZELENS_SMTP_PASSWORD`, `GAZELENS_MAIL_FROM` from any SMTP provider (Brevo,
+      SendGrid, Resend, Mailgun, ...). Verify your sending domain with the provider
+      (SPF/DKIM) or the emails land in spam.
+- [ ] `GAZELENS_PUBLIC_URL`: the web app's `https://` address (used in email links)
 - [ ] `GAZELENS_ADMIN_PASSWORD`: a long password (or leave unset to keep admin off)
 - [ ] `GROQ_API_KEY` or `ANTHROPIC_API_KEY`: optional, for AI-written report text
 - [ ] Storage on a **persistent disk** (the image already uses `/data`; see above)
@@ -111,12 +117,14 @@ same file without secrets. Go through it once and copy these to the hosts:
 **Vercel** (web app), then redeploy so the build picks them up:
 - [ ] `VITE_API_BASE_URL`: the API's `https://` address
 - [ ] `VITE_ADMIN_PATH`: optional, a less guessable admin address
+- [ ] `VITE_CONTACT_EMAIL`: the address shown on the privacy page for questions
 
 **Google Cloud** (only if you use Google sign-in):
 - [ ] Add the web app's `https://` address under **Clients → Authorized JavaScript origins**
 - [ ] **Audience → Publish app**, so any Google account can sign in (not just test users)
 
-**Then check:** `https://<api>/health` answers, the web app signs in (password and
+**Then check:** `https://<api>/health` answers (with `"email_configured": true`),
+a new account receives its confirmation email, "Forgot password?" sends a link, the web app signs in (password and
 Google), and the camera works (webcams need HTTPS everywhere except localhost).
 
 ## Configuration reference
@@ -139,6 +147,9 @@ one with its default; the table below is the deployment view.
 | `GAZELENS_ADMIN_TOKEN_TTL_MINUTES`, `GAZELENS_ADMIN_MAX_FAILURES`, `GAZELENS_ADMIN_WINDOW_SECONDS` | Space variable | `120` / `5` / `900` | Admin login length and lockout |
 | `GAZELENS_ANALYSIS_TIMEOUT_SECONDS` | Space variable | `600` | When a stuck report counts as failed |
 | `GOOGLE_CLIENT_ID` | Space variable | none | Turns on "Sign in with Google". Add the deployed web app's address to the OAuth client's *Authorized JavaScript origins* in Google Cloud |
+| `GAZELENS_SMTP_HOST`, `GAZELENS_SMTP_PORT`, `GAZELENS_SMTP_USER`, `GAZELENS_SMTP_PASSWORD`, `GAZELENS_SMTP_TLS`, `GAZELENS_MAIL_FROM` | Space secrets | none (emails saved to `/data/outbox`) | Sending account emails over SMTP: confirm address, reset password, password-changed notice |
+| `GAZELENS_PUBLIC_URL` | Space variable | `http://localhost:5180` | The web app's address, used in email links |
+| `VITE_CONTACT_EMAIL` | Vercel env var (build time) | none | Contact address on the privacy page |
 | `GAZELENS_ENV` | set in the image | `production` | Refuses to start without a secret key |
 | `FIXATION_DATABASE_URL`, `FIXATION_DATA_DIR`, `GAZELENS_CALIBRATION_DIR`, `GAZELENS_GAZE_MODEL_DIR` | set in the image | everything under `/data` | Storage locations |
 | `VITE_API_BASE_URL` | Vercel, build time | empty, same origin | The API's URL |

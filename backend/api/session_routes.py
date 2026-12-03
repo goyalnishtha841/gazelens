@@ -8,6 +8,7 @@ The session lifecycle, and the only place the whole pipeline is driven.
     GET    /api/sessions/{id}               status + metadata
     POST   /api/sessions/{id}/calibration   attach calibration, train gaze model
     POST   /api/sessions/{id}/gaze          append a batch of gaze points
+    POST   /api/sessions/{id}/notes         save a note typed during the recording
     POST   /api/sessions/{id}/finalize      run attribution -> agents -> report
     GET    /api/sessions/{id}/report        the report, or 202 while pending
     GET    /api/sessions/{id}/heatmap       the report's heatmap image
@@ -46,7 +47,10 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session as DBSession
 
+from . import db as _db
 from . import pipeline
+from .captures import PreviewNotFound, load_preview
+from .cleanup import remove_session_files
 from .db import DATA_DIR, SessionLocal, get_db
 from .deps import get_current_user, owned_calibration, owned_session
 from .layouts import AVAILABLE_TEST_UIS, UnknownTestUI, layout_for
@@ -73,6 +77,8 @@ from .schemas import (
     GazeBatchResponse,
     GazeFrameRequest,
     GazeFrameResponse,
+    NoteRequest,
+    NotesResponse,
     ReportPendingResponse,
     ReportResponse,
     SessionDetailResponse,
@@ -193,12 +199,16 @@ async def list_test_uis(_: User = Depends(get_current_user)) -> TestUIsResponse:
 
 
 @router.post("", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
-async def create_session(
+def create_session(
     payload: CreateSessionRequest,
     user: User = Depends(get_current_user),
     db: DBSession = Depends(get_db),
 ) -> SessionResponse:
-    """Create a session and resolve the element layout it will be scored against."""
+    """Create a session and resolve the element layout it will be scored against.
+
+    A plain `def`: image decoding and (without a capture_id) a Chromium
+    capture are blocking work that would otherwise stall the event loop.
+    """
     try:
         payload.validate_combination()
     except ValueError as exc:
@@ -228,34 +238,50 @@ async def create_session(
             ) from exc
         ui_page, is_placeholder = "uploaded_image", False
     elif payload.mode == MODE_URL:
-        # Screenshot the page and auto-detect its elements via backend/render.
-        # Done inline rather than in the background because the session cannot
-        # proceed without a layout, and the client is already showing a
-        # spinner on "start session".
-        # Kept so the report's heatmap can be drawn over the real page.
-        shot = DATA_DIR / "captures" / f"{uuid.uuid4().hex}.png"
-        capture = pipeline.capture_page(payload.target_url, screenshot_path=shot)
-
-        if capture.get("ok"):
-            ui_page = "captured_page"
-            layout = pipeline.label_captured_layout(
-                capture["layout"], capture.get("classification"))
-            is_placeholder = False
-            capture_meta = {
-                k: capture.get(k) for k in
-                ("final_url", "title", "detected", "kept",
-                 "low_confidence_fraction", "classification", "warnings",
-                 "screenshot_path",
-                 # These three drive pipeline.to_document_space -- gaze can't
-                 # be reconciled with the layout without them.
-                 "scope", "viewport", "document_size", "page_screens")
-            }
+        # The page's screenshot and detected elements. Kept on disk so the
+        # report's heatmap can be drawn over the real page.
+        shot = Path(_db.DATA_DIR) / "captures" / f"{uuid.uuid4().hex}.png"
+        if payload.capture_id:
+            # The preview the participant was shown (POST /api/render/capture):
+            # scoring against a second capture would mean scoring against a
+            # page they never saw whenever it changes between loads.
+            try:
+                stored = load_preview(payload.capture_id, user.id, shot)
+            except PreviewNotFound:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="that page preview has expired or doesn't exist; "
+                           "load the page again before starting",
+                ) from None
+            capture = pipeline.capture_outcome(stored, payload.target_url)
         else:
-            # Falling back rather than failing: a page behind a consent wall
-            # or a slow network shouldn't stop a participant being run. The
-            # session is flagged so the report says the boxes aren't real.
-            ui_page, layout, is_placeholder = layout_for(MODE_URL, None, payload.target_url)
-            capture_meta = {"capture_failed": True, "reason": capture.get("reason")}
+            # Done inline rather than in the background because the session
+            # cannot proceed without a layout.
+            capture = pipeline.capture_page(payload.target_url, screenshot_path=shot)
+
+        if not capture.get("ok"):
+            # Refused rather than run against placeholder boxes: a report on
+            # boxes that aren't on the page reads as real findings and isn't.
+            # The tester can fix the URL, or upload a screenshot instead.
+            Path(shot).unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"couldn't load {payload.target_url}: "
+                       f"{capture.get('reason') or 'unknown error'}",
+            )
+        ui_page = "captured_page"
+        layout = pipeline.label_captured_layout(
+            capture["layout"], capture.get("classification"))
+        is_placeholder = False
+        capture_meta = {
+            k: capture.get(k) for k in
+            ("final_url", "title", "detected", "kept",
+             "low_confidence_fraction", "classification", "warnings",
+             "screenshot_path",
+             # These three drive pipeline.to_document_space -- gaze can't
+             # be reconciled with the layout without them.
+             "scope", "viewport", "document_size", "page_screens")
+        }
     else:
         try:
             ui_page, layout, is_placeholder = layout_for(
@@ -327,7 +353,46 @@ async def get_session(
     detail.calibration = pipeline.calibration_summary(session.calibration_session_id)
     detail.element_layout = session.element_layout
     detail.next_action = _next_action(session)
+    detail.notes = list(session.notes or [])
     return detail
+
+
+# Enough for a long session; a cap so one session can't grow without bound.
+MAX_NOTES_PER_SESSION = 200
+
+
+@router.post("/{session_id}/notes", response_model=NotesResponse,
+             status_code=status.HTTP_201_CREATED)
+def add_note(
+    session_id: str,
+    payload: NoteRequest,
+    user: User = Depends(get_current_user),
+    db: DBSession = Depends(get_db),
+) -> NotesResponse:
+    """Save one note typed during the recording.
+
+    Saved as it is typed rather than all at the end, so notes survive a
+    crash, a closed tab or a failed finalise. Refused once the report has
+    started building: the PDF is rendered then, and a note added afterwards
+    would be on the report page but silently missing from the PDF.
+    """
+    session = owned_session(session_id, user, db)
+    expire_if_stale(session, db)
+    if session.status in (STATUS_PROCESSING, STATUS_COMPLETE):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"session is already {session.status}; notes can no longer be added",
+        )
+    notes = list(session.notes or [])
+    if len(notes) >= MAX_NOTES_PER_SESSION:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"a session can hold at most {MAX_NOTES_PER_SESSION} notes",
+        )
+    notes.append({"text": payload.text, "at_ms": payload.at_ms})
+    session.notes = notes           # reassigned: JSON columns don't track in-place edits
+    db.commit()
+    return NotesResponse(session_id=session.id, notes=notes)
 
 
 # How far apart current and calibration-time screen dimensions can be before
@@ -364,7 +429,7 @@ def _screen_mismatch(
 
 
 @router.post("/{session_id}/calibration", response_model=CalibrationLinkResponse)
-async def link_calibration(
+def link_calibration(
     session_id: str,
     payload: CalibrationLinkRequest,
     user: User = Depends(get_current_user),
@@ -375,6 +440,9 @@ async def link_calibration(
     The calibration itself is collected by backend/calibration's own
     endpoints; this only links the result to a session and triggers training,
     so the two modules stay independently usable.
+
+    A plain `def`: training (cross-validated model selection) is CPU work
+    that would otherwise hold up every other request.
     """
     session = owned_session(session_id, user, db)
     if session.status in (STATUS_PROCESSING, STATUS_COMPLETE):
@@ -443,7 +511,7 @@ async def link_calibration(
 
 
 @router.post("/{session_id}/gaze", response_model=GazeBatchResponse)
-async def append_gaze(
+def append_gaze(
     session_id: str,
     payload: GazeBatchRequest,
     user: User = Depends(get_current_user),
@@ -569,6 +637,7 @@ def _run_analysis(session_id: str) -> None:
                 output_dir=Path(DATA_DIR) / session.id,
                 capture_meta=session.capture_meta,
                 calibration_session_id=session.calibration_session_id,
+                notes=session.notes,
             )
 
             db.refresh(session)
@@ -692,9 +761,9 @@ async def get_report(
         )
     elif session.mode == MODE_IMAGE:
         warnings.append(
-            "This test used an uploaded screenshot. Element boxes, names and "
-            "types were drawn by the tester, so findings are only as accurate "
-            "as those boxes."
+            "This test used an uploaded screenshot. Its element boxes were "
+            "confirmed by the tester (suggested automatically from the image or "
+            "drawn by hand), so findings are only as accurate as those boxes."
         )
     elif session.mode == MODE_URL:
         # Auto-detected labels are heuristics over tags and class names, not
@@ -709,6 +778,7 @@ async def get_report(
             + ". Treat per-element findings as provisional."
         )
         warnings.extend(meta.get("warnings") or [])
+    warnings.extend((report.pipeline_result or {}).get("analysis_warnings") or [])
     if session.error:
         warnings.append(session.error)
 
@@ -727,6 +797,7 @@ async def get_report(
         pdf_backend=report.pdf_backend,
         layout_is_placeholder=session.layout_is_placeholder,
         warnings=warnings,
+        notes=list(session.notes or []),
         created_at=report.created_at,
     )
 
@@ -793,16 +864,27 @@ async def get_report_pdf(
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_session(
+def delete_session(
     session_id: str,
     user: User = Depends(get_current_user),
     db: DBSession = Depends(get_db),
 ) -> None:
+    """Delete a session and everything it left on disk.
+
+    Refused while its report is being built: the background run would
+    write the report files back after they were removed.
+    """
     session = owned_session(session_id, user, db)
-    # The report row cascades; the gaze file has to go explicitly since the
-    # DB knows nothing about the filesystem.
-    if session.gaze_path:
-        Path(session.gaze_path).unlink(missing_ok=True)
+    expire_if_stale(session, db)
+    if session.status == STATUS_PROCESSING:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="this test's report is still being built; delete it once it finishes",
+        )
+    # The report row cascades; the files have to go explicitly since the DB
+    # knows nothing about the filesystem: gaze stream, report files, and the
+    # page screenshot (cleanup.py).
+    remove_session_files(session)
     db.delete(session)
     db.commit()
 

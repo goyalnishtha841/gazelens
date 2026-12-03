@@ -19,16 +19,21 @@ export default {
         "accent-soft": "var(--color-accent-soft)",
         // the rest of the heatmap ramp: cool -> accent (iris) -> amber -> coral
         cool: "rgb(var(--color-cool) / <alpha-value>)",
+        // Yale Blue (#0F3B59) for fills; "cool" is its lighter, readable-on-
+        // dark tint for text. (Token name kept from an earlier theme so no
+        // component has to change.)
+        violet: "rgb(var(--color-violet) / <alpha-value>)",
         amber: "rgb(var(--color-amber) / <alpha-value>)",
         coral: "rgb(var(--color-coral) / <alpha-value>)",
       },
       fontFamily: {
-        // Outfit everywhere, so the app reads like the landing page
-        sans: ["Outfit", "Inter", "system-ui", "sans-serif"],
-        // Friendly, rounded headline face (the landing page uses it for all
-        // text); the serif italic is for one accented phrase at a time.
-        display: ["Outfit", "Inter", "system-ui", "sans-serif"],
-        serif: ["Instrument Serif", "Georgia", "serif"],
+        // The Inter family throughout, Apple-like: Inter for reading, Inter
+        // Tight for headings. `font-serif` marks a heading's one accented word;
+        // it is the same face in goldenrod now (index.css) -- the name is kept
+        // so no component has to change.
+        sans: ["Inter", "system-ui", "sans-serif"],
+        display: ["Inter Tight", "Inter", "system-ui", "sans-serif"],
+        serif: ["Inter Tight", "Inter", "system-ui", "sans-serif"],
         mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       transitionDuration: {

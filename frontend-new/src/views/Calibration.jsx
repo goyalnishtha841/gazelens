@@ -4,7 +4,6 @@ import {
   startCalibration, submitCalibrationSamples, completeCalibration, validateGaze, CAMERA_CONSTRAINTS,
 } from "../api/calibration.js";
 import { motion } from "framer-motion";
-import GazeField from "../components/GazeField.jsx";
 import IrisMark from "../components/IrisMark.jsx";
 import { useCameraConsent } from "../components/CameraConsent.jsx";
 
@@ -338,7 +337,7 @@ export default function Calibration({ onComplete, onExit }) {
   const exitLink = onExit && (
     <button
       onClick={onExit}
-      className="absolute left-5 top-5 z-10 rounded-full border border-white/10 bg-surface/50 px-4 py-2 text-[14px] text-text-secondary backdrop-blur transition-colors hover:text-text-primary"
+      className="absolute left-5 top-5 z-10 rounded-full border border-border bg-surface/50 px-4 py-2 text-[14px] text-text-secondary backdrop-blur transition-colors hover:text-text-primary"
     >
       ← Back
     </button>
@@ -353,18 +352,17 @@ export default function Calibration({ onComplete, onExit }) {
   const signOutLink = (
     <button
       onClick={logout}
-      className="absolute right-5 top-5 z-10 rounded-full border border-white/10 bg-surface/50 px-4 py-2 text-[14px] text-text-secondary backdrop-blur transition-colors hover:text-text-primary"
+      className="absolute right-5 top-5 z-10 rounded-full border border-border bg-surface/50 px-4 py-2 text-[14px] text-text-secondary backdrop-blur transition-colors hover:text-text-primary"
     >
       Sign out
     </button>
   );
 
-  const btn = "rounded-full bg-accent font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)]";
+  const btn = "rounded-full bg-accent font-semibold text-[#050507] transition-shadow hover:brightness-110";
   const shell = (children, glow = "var(--color-accent)") => (
     <div className="relative isolate flex min-h-screen items-center justify-center px-4 py-20">
       {captureRig}
       {cameraConsentDialog}
-      <GazeField className="-z-10" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[560px]" style={{ background: `radial-gradient(50% 60% at 50% 0%, rgb(${glow} / 0.13), transparent 70%)` }} />
       {exitLink}
       {signOutLink}
@@ -372,7 +370,7 @@ export default function Calibration({ onComplete, onExit }) {
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-[720px] rounded-[28px] border border-white/10 bg-surface/70 p-8 text-center shadow-[0_40px_100px_-40px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:p-12"
+        className="edge-glow w-full max-w-[720px] rounded-[28px] border border-border bg-surface/70 p-8 text-center shadow-[0_40px_100px_-40px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-12"
       >
         {children}
       </motion.div>
@@ -391,7 +389,7 @@ export default function Calibration({ onComplete, onExit }) {
         </p>
         <div className="mt-10 grid gap-3 text-left sm:grid-cols-3">
           {TIPS.map((t) => (
-            <div key={t.title} className="rounded-[18px] border border-white/10 bg-bg/50 p-5">
+            <div key={t.title} className="rounded-[18px] border border-border bg-bg/50 p-5">
               <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-accent/15 text-accent">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{t.icon}</svg>
               </span>
@@ -430,7 +428,7 @@ export default function Calibration({ onComplete, onExit }) {
           {validationError || VERDICT_TEXT[verdict]}
         </p>
 
-        <div className="mx-auto mt-10 flex max-w-lg flex-col items-center gap-8 rounded-[22px] border border-white/10 bg-bg/50 p-6 sm:flex-row sm:text-left">
+        <div className="mx-auto mt-10 flex max-w-lg flex-col items-center gap-8 rounded-[22px] border border-border bg-bg/50 p-6 sm:flex-row sm:text-left">
           <div className="relative h-[132px] w-[132px] shrink-0">
             <svg viewBox="0 0 132 132" className="h-full w-full -rotate-90">
               <circle cx="66" cy="66" r={R} fill="none" stroke="rgb(255 255 255 / 0.08)" strokeWidth="10" />
@@ -509,7 +507,7 @@ export default function Calibration({ onComplete, onExit }) {
         {captureRig}
         {themeCorner}
         <div className="fixed left-1/2 top-10 z-10 -translate-x-1/2 text-center">
-          <span className="rounded-full border border-white/10 bg-surface/70 px-4 py-1.5 text-[14px] font-medium text-text-primary backdrop-blur">Precision check · {currentIndex + 1} of {VALIDATION_POINTS.length}</span>
+          <span className="rounded-full border border-border bg-surface/70 px-4 py-1.5 text-[14px] font-medium text-text-primary backdrop-blur">Precision check · {currentIndex + 1} of {VALIDATION_POINTS.length}</span>
           <p className="mx-auto mt-3 max-w-sm text-[14px] text-text-secondary">Same as before: look at each dot until it fills.</p>
         </div>
         <div className="fixed -translate-x-1/2 -translate-y-1/2" style={{ left: `${vx * 100}vw`, top: `${vy * 100}vh` }}>
@@ -525,7 +523,7 @@ export default function Calibration({ onComplete, onExit }) {
       {exitLink}
       {themeCorner}
       <div className="fixed left-1/2 top-10 z-10 -translate-x-1/2 text-center">
-        <span className="rounded-full border border-white/10 bg-surface/70 px-4 py-1.5 text-[14px] font-medium text-text-primary backdrop-blur">Dot {currentIndex + 1} of {PATTERN}</span>
+        <span className="rounded-full border border-border bg-surface/70 px-4 py-1.5 text-[14px] font-medium text-text-primary backdrop-blur">Dot {currentIndex + 1} of {PATTERN}</span>
         {pointFeedback && (
           <p className={`mx-auto mt-3 max-w-sm text-[14px] leading-relaxed ${pointFeedback.accepted > 0 ? "text-text-secondary" : "text-coral"}`}>
             {pointFeedback.accepted > 0

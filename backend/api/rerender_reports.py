@@ -38,6 +38,7 @@ def rerender(session_ids=None) -> int:
                 output_dir=Path(DATA_DIR) / session.id,
                 capture_meta=session.capture_meta,
                 calibration_session_id=session.calibration_session_id,
+                notes=session.notes,
             )
             report.pipeline_result = result["pipeline_result"]
             report.metrics = result["metrics"]

@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import FeatureWall from "../components/FeatureWall.jsx";
-import GazeField from "../components/GazeField.jsx";
 import IrisMark, { Wordmark } from "../components/IrisMark.jsx";
 import StackedStory from "../components/StackedStory.jsx";
 import { CheckIcon } from "../components/LandingVisuals.jsx";
 import GazeHero from "../components/GazeHero.jsx";
+import LiquidBackground from "../components/LiquidBackground.jsx";
 import { Reveal, StaggerGroup, StaggerItem } from "../components/Motion.jsx";
-import { AudienceSwitcher, HeroFloaters, HowItWorksJourney } from "../components/LandingSections.jsx";
+import { AudienceSwitcher, HowItWorksJourney } from "../components/LandingSections.jsx";
 
 /*
  * Landing page, written for someone who has never used an eye tracker.
@@ -15,9 +15,10 @@ import { AudienceSwitcher, HeroFloaters, HowItWorksJourney } from "../components
  * the app and the reports can use those once people are inside.
  * Every claim matches what the system actually does.
  *
- * Backgrounds: IrisHorizon behind the first screen; below it, GazeField,
- * a page-wide grid of dots that heats up where the visitor's pointer (and
- * two wandering "virtual eyes") look.
+ * Layout, Apple-style: dark showcase sections (the hero + live demo, the
+ * features, the closing call to action) over a slow liquid glow, alternating
+ * with light sections for the explanations. `dark` on a section scopes the
+ * dark colour tokens to it (index.css); the nav adapts to what's under it.
  */
 
 const REPO_URL = "https://github.com/goyalnishtha841/gazelens";
@@ -48,25 +49,26 @@ const FAQS = [
 ];
 
 
-export default function Landing({ onNavigate }) {
+export default function Landing({ onNavigate, onShowPrivacy }) {
   const start = () => onNavigate?.();
 
   return (
     <div className="relative isolate overflow-x-clip font-display">
-      <GazeField className="-z-10" />
 
       {/* ------------------------------------------------------------ hero:
           the first screen. Its own opaque background hides the page-wide
           dot field; the floating nav sits on top of it. */}
-      <section className="relative isolate">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[700px]"
-          style={{ background: "radial-gradient(50% 60% at 50% 15%, rgb(var(--color-accent) / 0.13), transparent 70%)" }}
-        />
-        {/* screen 1: the hero alone, over the interactive dot field */}
+      {/* Dark showcase: the hero and the live demo, over a slow liquid glow --
+          Apple-style, the product on a dark stage. `dark` scopes the dark
+          colour tokens to this section (index.css). */}
+      <section className="dark relative isolate bg-bg">
+        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[100svh] min-h-[720px]">
+          <LiquidBackground className="absolute inset-0" intensity={0.9} />
+          <div className="absolute inset-0 bg-[radial-gradient(45%_42%_at_50%_50%,rgb(11_9_8/0.7),transparent_80%)]" />
+          <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-b from-transparent to-bg" />
+        </div>
+        {/* screen 1: the hero */}
         <div className="relative mx-auto flex min-h-[100svh] w-full max-w-[1240px] flex-col justify-center px-5 pb-16 pt-[110px] sm:px-8">
-          <HeroFloaters />
 
           <StaggerGroup className="mx-auto max-w-[860px] text-center">
             <StaggerItem>
@@ -97,7 +99,7 @@ export default function Landing({ onNavigate }) {
               <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
                 <button
                   onClick={start}
-                  className="group inline-flex items-center gap-2 rounded-full bg-accent px-7 py-3.5 text-[16px] font-semibold text-[#0A0E14] transition-all duration-300 hover:shadow-[0_0_40px_-4px_rgb(var(--color-accent)/0.75)] active:scale-[0.98]"
+                  className="group inline-flex items-center gap-2 rounded-full bg-accent px-7 py-3.5 text-[16px] font-semibold text-[#050507] transition-all duration-300 hover:brightness-110 active:scale-[0.98]"
                 >
                   Try GazeLens
                   <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
@@ -167,7 +169,8 @@ export default function Landing({ onNavigate }) {
       </section>
 
       {/* ------------------------------------------------------------ features */}
-      <section id="features" className="relative scroll-mt-24 pt-28 lg:pt-36">
+      <section id="features" className="dark relative isolate scroll-mt-24 overflow-hidden bg-bg pb-28 pt-28 lg:pb-36 lg:pt-36">
+        <LiquidBackground animate={false} className="absolute inset-0 -z-10 opacity-70" intensity={0.75} seed={29} />
         <SectionHeading
           eyebrow="What you get"
           title="Everything you need to understand attention"
@@ -211,11 +214,12 @@ export default function Landing({ onNavigate }) {
       </section>
 
       {/* ------------------------------------------------------------ CTA */}
-      <section className="relative overflow-hidden">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={{ background: "radial-gradient(45% 70% at 50% 60%, rgb(var(--color-accent) / 0.14), transparent 70%)" }} />
+      <section className="dark relative isolate overflow-hidden bg-bg">
+        <LiquidBackground animate={false} className="absolute inset-0 -z-10" intensity={0.8} seed={57} />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(50%_55%_at_50%_50%,rgb(11_9_8/0.6),transparent_80%)]" />
         <Reveal once>
           <div className="mx-auto max-w-[760px] px-5 py-32 text-center sm:px-8">
-            <span className="inline-block drop-shadow-[0_0_18px_rgb(var(--color-accent)/0.6)]">
+            <span className="inline-block">
               <IrisMark size={56} wander className="text-accent" />
             </span>
             <h2 className="mt-6 text-[38px] font-bold leading-tight tracking-[-0.02em] sm:text-[56px]">
@@ -224,7 +228,7 @@ export default function Landing({ onNavigate }) {
             <p className="mx-auto mt-4 max-w-md text-[18px] text-text-secondary">Setup takes about a minute. All you need is a webcam.</p>
             <button
               onClick={start}
-              className="mt-9 rounded-full bg-accent px-9 py-4 text-[17px] font-semibold text-[#0A0E14] transition-shadow duration-300 hover:shadow-[0_0_40px_-4px_rgb(var(--color-accent)/0.75)]"
+              className="mt-9 rounded-full bg-accent px-9 py-4 text-[17px] font-semibold text-[#050507] transition-shadow duration-300 hover:brightness-110"
             >
               Try GazeLens →
             </button>
@@ -252,6 +256,9 @@ export default function Landing({ onNavigate }) {
               <div className="text-[13px] font-semibold text-text-primary">Project</div>
               <a href={REPO_URL} target="_blank" rel="noreferrer" className="block text-text-secondary hover:text-accent">GitHub ↗</a>
               <button onClick={start} className="block text-text-secondary hover:text-accent">Sign in</button>
+              {onShowPrivacy && (
+                <button onClick={onShowPrivacy} className="block text-text-secondary hover:text-accent">Privacy</button>
+              )}
             </div>
           </div>
         </div>

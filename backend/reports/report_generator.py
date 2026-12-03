@@ -169,6 +169,9 @@ def _render_html(pipeline_result: dict, ui_page: str, heatmap_path: str | None,
         dwell_chart_path=dwell_chart_path,
         quality=pipeline_result.get("quality"),
         llm=pipeline_result.get("llm") or {"mode": "rules", "audit": []},
+        session_notes=pipeline_result.get("session_notes") or [],
+        analysis_warnings=pipeline_result.get("analysis_warnings") or [],
+        agentic=pipeline_result.get("agentic") or {"enabled": False, "steps": [], "accepted": [], "rejected": []},
         **narrative,
     )
 

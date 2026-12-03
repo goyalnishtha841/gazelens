@@ -239,6 +239,64 @@ def audit_issues(issues: List[UXIssue], session: SessionMetrics) -> List[dict]:
     return rejected
 
 
+def check_agent_finding(finding: dict, session: SessionMetrics) -> List[str]:
+    """Problems with one investigator (Agent 5) finding; empty means it stands.
+
+    Stricter than the checks on Agents 1-3, because nothing rule-based
+    produced this finding: it must be about a real element, rest on at
+    least one metric OF THAT ELEMENT that re-derives, and every number in its
+    title, explanation and fix must match a verified claim.
+    """
+    problems: List[str] = []
+    eid = finding.get("element_id")
+    known = eid == SESSION_ELEMENT or eid in session.element_type or eid in session.dwell_time
+    if not known:
+        return [f"Element '{eid}' is not on this page"]
+
+    for key in ("title", "explanation", "recommendation"):
+        if len(str(finding.get(key) or "").strip()) < 8:
+            problems.append(f"'{key}' is missing or too short")
+
+    claims = list(finding.get("explanation_claims") or [])
+    rec_claims = list(finding.get("recommendation_claims") or [])
+    if not any(c.get("element_id") == eid for c in claims):
+        problems.append(f"No metric of '{eid}' itself is cited; every finding must rest on "
+                        f"its own element's measurements")
+
+    problems += check_llm_text(finding.get("explanation", ""), claims, session)
+    problems += check_llm_text(finding.get("title", ""), claims, session)
+    problems += check_llm_text(finding.get("recommendation", ""), claims + rec_claims, session)
+
+    for key in ("explanation", "recommendation"):
+        if _text_is_generic(str(finding.get(key) or "")):
+            problems.append(f"'{key}' uses generic phrasing instead of something specific to this page")
+    # the same claim problem can surface from two texts; report it once
+    return list(dict.fromkeys(problems))
+
+
+def verify_agent_recommendation(finding: dict, session: SessionMetrics) -> VerifiedRecommendation:
+    """An accepted investigator finding's fix, scored like Agent 3's.
+
+    Confidence comes from the rule re-checks when they also fire on the
+    element; otherwise only from the agent's verified claims, and lower --
+    a pattern no rule encodes is plausible, not proven.
+    """
+    rec = Recommendation(recommendation=finding["recommendation"], linked_issue=finding["title"],
+                         element_id=finding["element_id"], source="agent",
+                         claims=list(finding.get("explanation_claims") or [])
+                         + list(finding.get("recommendation_claims") or []))
+    support, evidence, confidence = _reverify_against_metrics(rec, session)
+    if support == "Unsupported":
+        n = len(rec.claims)
+        evidence = [f"{c['metric']} of '{c['element_id']}' re-derived as {c['value']:g}"
+                    for c in rec.claims if isinstance(c.get("value"), (int, float))]
+        confidence = round(min(0.3 + 0.1 * n, 0.55), 2)
+        support = "Weak"
+    return VerifiedRecommendation(recommendation=rec.recommendation, element_id=rec.element_id,
+                                  support=support, evidence=evidence, confidence=confidence,
+                                  kept=True, source="agent")
+
+
 def verify(recommendations: list[Recommendation], session: SessionMetrics) -> list[VerifiedRecommendation]:
     verified = []
     for rec in recommendations:

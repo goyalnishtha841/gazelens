@@ -31,6 +31,8 @@ function adaptCaptureResponse(data) {
     low_confidence_fraction: data.low_confidence_fraction,
     warnings: data.warnings || [],
     screenshot_base64: data.screenshot_base64 ?? null,
+    // Pass to startSession so the test is scored against this exact capture.
+    capture_id: data.capture_id ?? null,
   };
 }
 

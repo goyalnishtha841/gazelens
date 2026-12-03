@@ -1,7 +1,8 @@
 """
 orchestrator.py
 
-Runs the full chain: Agent 1 -> Agent 2 -> Agent 3 -> Agent 4.
+Runs the full chain: Agent 1 -> Agent 2 -> Agent 3 -> Agent 4, then (with an
+LLM configured) Agent 5, the investigator, whose findings Agent 4 checks too.
 This is the function the report/dashboard modules (Task 4/6) will
 eventually call with a REAL SessionMetrics object. Nothing in here
 changes when the CV pipeline is finished -- only mock_sessions.py
@@ -11,12 +12,13 @@ gets replaced by a real metrics source.
 from dataclasses import asdict
 from typing import Dict, Optional
 
-from schemas import SessionMetrics
+from schemas import SessionMetrics, UXIssue
 import agent1_behavior
 import agent2_evaluation
 import agent3_recommendation
 import agent4_critic
 import consolidate
+import investigator
 import llm_client
 import quality_gate
 
@@ -26,6 +28,7 @@ def run_pipeline(
     quality: Optional[quality_gate.QualityInput] = None,
     labels: Optional[Dict[str, str]] = None,
     reliability: Optional[Dict[str, float]] = None,
+    visuals: Optional[Dict[str, object]] = None,
 ) -> dict:
     """Quality gate -> Agents 1-4 -> consolidation.
 
@@ -42,6 +45,11 @@ def run_pipeline(
     "llm" says which mode ran and lists every piece of LLM text the critic
     threw out ("audit"), with its reasons. Rule-based mode is the default;
     see llm_client.py for how LLM mode is switched on.
+
+    visuals: {"page": path, "heatmap": path or zero-arg callable returning
+    one} for the investigator's view_page / view_heatmap tools.
+    "agentic" records what the investigator did: its tool calls, how many
+    times it submitted, and the findings the critic accepted and rejected.
     """
     verdict = quality_gate.assess(quality) if quality is not None else None
     labels = labels or {}
@@ -65,6 +73,9 @@ def run_pipeline(
             "issues": [], "issues_raw": [],
             "recommendations_kept": [], "recommendations_raw": [],
             "recommendations_rejected": [],
+            "agentic": {"enabled": llm_client.enabled(), "rounds": 0, "steps": [],
+                        "accepted": [], "rejected": [],
+                        "stopped": "gaze data not reliable enough to investigate"},
         })
         return result
 
@@ -87,6 +98,23 @@ def run_pipeline(
             audit.append({"agent": "Recommendation", "element_id": v.element_id,
                           "text": v.recommendation, "reasons": v.evidence})
     verified += agent4_critic.verify(fallbacks, session)
+
+    # Agent 5: explore the session for what the rules missed. Every finding
+    # it keeps has already passed the critic (agent4_critic.check_agent_finding).
+    inquiry = investigator.investigate(
+        session, names, issues, visuals,
+        max_severity=verdict.max_severity if verdict else "High")
+    for f in inquiry.accepted:
+        issues.append(UXIssue(
+            issue=f["title"], severity=f["severity"], heuristic=f["heuristic"],
+            element_id=f["element_id"], evidence=_claims_text(f["explanation_claims"], names),
+            explanation=f["explanation"], explanation_claims=f["explanation_claims"],
+            source="agent"))
+        verified.append(agent4_critic.verify_agent_recommendation(f, session))
+    for f in inquiry.rejected:
+        audit.append({"agent": "Investigator", "element_id": f.get("element_id"),
+                      "text": f.get("title"), "reasons": f.get("reasons", [])})
+    result["agentic"] = inquiry.summary()
     result["llm"]["audit"] = audit
 
     kept = [asdict(v) for v in verified if v.kept]
@@ -105,6 +133,26 @@ def run_pipeline(
         "recommendations_rejected": rejected,
     })
     return result
+
+
+_METRIC_WORDS = {
+    "dwell_time_s": ("looked at for", "s"), "dwell_pct": ("received", "% of gaze"),
+    "ttff_s": ("first looked at after", "s"), "fixation_count": ("fixations:", ""),
+    "revisit_count": ("revisits:", ""), "total_gaze_time_s": ("session length", "s"),
+    "distinct_elements": ("elements looked at:", ""),
+}
+
+
+def _claims_text(claims, names: Dict[str, str]) -> str:
+    """The investigator's verified claims as evidence lines, like the rules write."""
+    parts = []
+    for c in claims or []:
+        words, unit = _METRIC_WORDS.get(c.get("metric"), (c.get("metric"), ""))
+        who = "Page" if c.get("element_id") == agent4_critic.SESSION_ELEMENT             else names.get(c.get("element_id"), c.get("element_id"))
+        value = c.get("value")
+        shown = f"{value:g}" if isinstance(value, (int, float)) else str(value)
+        parts.append(f"{who} {words} {shown}{unit} (re-checked)")
+    return "; ".join(parts)
 
 
 if __name__ == "__main__":

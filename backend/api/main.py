@@ -31,6 +31,7 @@ Mounted routers:
     /api/render         arbitrary-URL screenshot + element detection
 """
 
+import logging
 import os
 import sys
 from contextlib import asynccontextmanager
@@ -72,6 +73,13 @@ async def lifespan(_app: FastAPI):
     # spinning and offer a retry. See session_routes' module docstring.
     with SessionLocal() as session:
         recover_interrupted_sessions(session)
+    from .mailer import smtp_configured
+    if os.environ.get("GAZELENS_ENV") == "production" and not smtp_configured():
+        # Not fatal (the app works), but nobody can confirm their email or
+        # reset a forgotten password until it is set.
+        logging.getLogger("gazelens").warning(
+            "GAZELENS_SMTP_HOST is not set: verification and password-reset "
+            "emails are only saved to the server's outbox folder, not sent.")
     yield
 
 
@@ -132,6 +140,7 @@ async def health() -> dict:
     import cv
 
     from .db import DATABASE_URL
+    from .mailer import smtp_configured
 
     return {
         "status": "ok",
@@ -139,4 +148,17 @@ async def health() -> dict:
         "weights_path": str(cv.DEFAULT_WEIGHTS),
         "weights_present": cv.DEFAULT_WEIGHTS.exists(),
         "database": DATABASE_URL.split("///")[-1],
+        # False: verification / password-reset emails go to the outbox folder only.
+        "email_configured": smtp_configured(),
+        # Which AI writes report text and runs the investigator; null = rules only.
+        "ai": _ai_status(),
     }
+
+
+def _ai_status():
+    from .pipeline import _agents_orchestrator
+
+    # Loading the orchestrator puts the agents' llm_client in sys.modules.
+    llm = sys.modules.get("llm_client") or _agents_orchestrator().llm_client
+    provider = llm.provider_name()
+    return {"provider": provider, "model": llm.model_name()} if provider else None

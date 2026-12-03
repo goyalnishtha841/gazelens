@@ -37,12 +37,64 @@ class SignupRequest(BaseModel):
     @field_validator("full_name")
     @classmethod
     def _clean_name(cls, v: str) -> str:
-        name = " ".join(v.split())
-        if len(name) < 2:
-            raise ValueError("enter your name (at least 2 characters)")
-        if not any(c.isalpha() for c in name):
-            raise ValueError("your name must contain letters")
-        return name
+        return _clean_full_name(v)
+
+
+def _clean_full_name(v: str) -> str:
+    name = " ".join(v.split())
+    if len(name) < 2:
+        raise ValueError("enter your name (at least 2 characters)")
+    if not any(c.isalpha() for c in name):
+        raise ValueError("your name must contain letters")
+    return name
+
+
+class UpdateProfileRequest(BaseModel):
+    """PATCH /api/auth/me. Same name rules as sign-up."""
+
+    full_name: str = Field(..., max_length=80)
+
+    @field_validator("full_name")
+    @classmethod
+    def _clean_name(cls, v: str) -> str:
+        return _clean_full_name(v)
+
+
+class ChangePasswordRequest(BaseModel):
+    """POST /api/auth/me/password.
+
+    current_password is required when the account has one. An account made
+    with Google has none, and may set a first password here (it is already
+    proven to own the account by its Google sign-in).
+    """
+
+    current_password: Optional[str] = Field(None, max_length=200)
+    new_password: str = Field(..., min_length=MIN_PASSWORD_LENGTH, max_length=200)
+
+
+class DeleteAccountRequest(BaseModel):
+    """DELETE /api/auth/me. A password account confirms with its password;
+    a Google-only account types its email address instead."""
+
+    password: Optional[str] = Field(None, max_length=200)
+    confirm_email: Optional[str] = Field(None, max_length=255)
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(..., min_length=10, max_length=200)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=10, max_length=200)
+    new_password: str = Field(..., min_length=MIN_PASSWORD_LENGTH, max_length=200)
+
+
+class MessageResponse(BaseModel):
+    message: str
 
 
 class GoogleLoginRequest(BaseModel):
@@ -75,6 +127,12 @@ class UserResponse(BaseModel):
     email: str
     full_name: Optional[str] = None
     has_google: bool = False
+    # False for an account made with Google that never set a password; the
+    # settings page then offers "set a password" without asking for a current one.
+    has_password: bool = True
+    # False until the owner clicks the link in the verification email (or
+    # signs in with Google, which has verified the address already).
+    email_verified: bool = False
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -147,6 +205,10 @@ class CreateSessionRequest(BaseModel):
     )
     target_url: Optional[str] = Field(None, max_length=2048,
                                       description="required for mode='url'")
+    # mode="url": the preview from POST /api/render/capture. The session is
+    # scored against that exact capture -- the screenshot the participant
+    # sees -- instead of capturing the page a second time.
+    capture_id: Optional[str] = Field(None, max_length=40)
     label: Optional[str] = Field(None, max_length=255,
                                  description="free-text name for the dashboard")
     # Reuse a calibration the participant already completed, instead of
@@ -242,6 +304,33 @@ class SessionDetailResponse(SessionResponse):
     # What the client should do next -- so the live-session UI doesn't have to
     # reimplement the status machine to know whether to calibrate or record.
     next_action: Optional[str] = None
+    notes: List[Dict[str, Any]] = Field(default_factory=list)
+
+    @field_validator("notes", mode="before")
+    @classmethod
+    def _no_notes(cls, v):
+        return v or []          # NULL on sessions from before notes were saved
+
+
+class NoteRequest(BaseModel):
+    """POST /api/sessions/{id}/notes -- one note typed during the recording."""
+
+    text: str = Field(..., max_length=2000)
+    # Milliseconds since the recording started, shown as mm:ss on the report.
+    at_ms: int = Field(0, ge=0, le=24 * 60 * 60 * 1000)
+
+    @field_validator("text")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("the note is empty")
+        return v
+
+
+class NotesResponse(BaseModel):
+    session_id: str
+    notes: List[Dict[str, Any]]
 
 
 class CalibrationLinkRequest(BaseModel):
@@ -374,6 +463,8 @@ class ReportResponse(BaseModel):
 
     layout_is_placeholder: bool = False
     warnings: List[str] = Field(default_factory=list)
+    # Notes typed during the recording, oldest first ([{"text", "at_ms"}]).
+    notes: List[Dict[str, Any]] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -396,6 +487,15 @@ TokenResponse.model_rebuild()
 
 __all__ = [
     "SignupRequest",
+    "UpdateProfileRequest",
+    "ChangePasswordRequest",
+    "DeleteAccountRequest",
+    "NoteRequest",
+    "VerifyEmailRequest",
+    "ForgotPasswordRequest",
+    "ResetPasswordRequest",
+    "MessageResponse",
+    "NotesResponse",
     "LoginRequest",
     "TokenResponse",
     "UserResponse",

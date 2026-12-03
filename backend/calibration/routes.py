@@ -225,7 +225,7 @@ def submit_samples(
 
 
 @router.post("/sessions/{session_id}/complete", response_model=CompleteCalibrationResponse)
-async def complete_calibration(
+def complete_calibration(
     session_id: str,
     user: User = Depends(get_current_user),
     db: DBSession = Depends(get_db),
@@ -236,6 +236,8 @@ async def complete_calibration(
     ready_for_regression=False rather than refused. Throwing away a
     participant's data because coverage came out at 70% would be worse than
     keeping it clearly labelled.
+
+    A plain `def` (threadpool): it scores every point and writes files.
     """
     session = _load(session_id, user, db)
     quality = session.quality()

@@ -537,7 +537,7 @@ try:
     check("n_points reported", resp.n_points == 16)
 
     print("\nAPI -- validation and error paths")
-    expect_http("training an unknown session", routes.train("cal_nope", TrainRequest(), user=ME, db=None), 404)
+    expect_http("training an unknown session", lambda: routes.train("cal_nope", TrainRequest(), user=ME, db=None), 404)
     expect_http("estimating with no trained model",
                 routes.estimate("cal_nope", EstimateRequest(left=PupilInput(x=0.5, y=0.5)), user=ME, db=None), 404)
     expect_http("fetching an unknown model", routes.get_model("cal_nope", user=ME, db=None), 404)
@@ -603,7 +603,7 @@ try:
                     FrameInput(left=PupilInput(x=0.5, y=0.5))]),
                     user=SOMEONE_ELSE, db=None), 404)
     expect_http("someone else retrains it",
-                routes.train(sid, TrainRequest(), user=SOMEONE_ELSE, db=None), 404)
+                lambda: routes.train(sid, TrainRequest(), user=SOMEONE_ELSE, db=None), 404)
     expect_http("someone else deletes it",
                 routes.delete_trained_model(sid, user=SOMEONE_ELSE, db=None), 404)
     check("...and it is still there afterwards", (model_dir / f"{sid}.json").exists())

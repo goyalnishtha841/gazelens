@@ -32,12 +32,12 @@ export default function IrisMark({ size = 28, wander = false, className = "" }) 
 export function Wordmark({ className = "", large = false }) {
   return (
     <span className={`inline-flex items-center ${large ? "gap-2.5" : "gap-2"} ${className}`}>
-      <span className={large ? "rounded-full drop-shadow-[0_0_12px_rgb(var(--color-accent)/0.55)]" : ""}>
+      <span className={large ? "rounded-full" : ""}>
         <IrisMark size={large ? 30 : 26} wander className="text-accent" />
       </span>
       <span className={`font-display font-extrabold tracking-[-0.02em] text-text-primary ${large ? "text-[22px]" : "text-[19px]"}`}>
         Gaze
-        <span className={`text-accent ${large ? "drop-shadow-[0_0_14px_rgb(var(--color-accent)/0.55)]" : ""}`}>Lens</span>
+        <span className={`text-accent ${large ? "" : ""}`}>Lens</span>
       </span>
     </span>
   );

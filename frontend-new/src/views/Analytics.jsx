@@ -107,7 +107,7 @@ function summarise(items) {
 function Tile({ label, value, tone = "text-text-primary", hint }) {
   const n = useCountUp(value, 900);
   return (
-    <div className="h-full rounded-[20px] border border-white/10 bg-surface/60 p-6 backdrop-blur" title={hint}>
+    <div className="h-full rounded-[20px] border border-border bg-surface/60 p-6 backdrop-blur" title={hint}>
       <div className={`text-[34px] font-bold tabular-nums tracking-tight ${tone}`}>{n}</div>
       <div className="mt-1 text-[14px] text-text-secondary">{label}</div>
     </div>
@@ -116,7 +116,7 @@ function Tile({ label, value, tone = "text-text-primary", hint }) {
 
 function Panel({ title, note, children }) {
   return (
-    <div className="h-full rounded-[22px] border border-white/10 bg-surface/60 p-6 backdrop-blur">
+    <div className="h-full rounded-[22px] border border-border bg-surface/60 p-6 backdrop-blur">
       <h3 className="text-[19px] font-semibold text-text-primary">{title}</h3>
       {note && <p className="mt-1 text-[13px] text-text-secondary">{note}</p>}
       <div className="mt-6">{children}</div>
@@ -140,12 +140,12 @@ function ProblemBars({ rows, onOpen }) {
   const shown = rows.slice(-12);
   const max = Math.max(3, ...shown.map((r) => r.total));
   return (
-    <div ref={ref} className="flex h-[220px] items-end gap-3 border-b border-white/10 pb-0">
+    <div ref={ref} className="flex h-[220px] items-end gap-3 border-b border-border pb-0">
       {shown.map((r, i) => (
         <button key={r.id} onClick={() => onOpen?.(r.id)} title={`${r.label}, ${r.date}: ${r.total} problem(s)`} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end">
           <span className="mb-1.5 text-[12px] font-semibold tabular-nums text-text-secondary group-hover:text-text-primary">{r.total}</span>
           <motion.div
-            className="flex w-full max-w-[44px] flex-col-reverse overflow-hidden rounded-t-[10px] bg-white/[0.04] ring-1 ring-white/5 group-hover:ring-accent/40"
+            className="flex w-full max-w-[44px] flex-col-reverse overflow-hidden rounded-t-[10px] bg-text-primary/[0.05] ring-1 ring-border group-hover:ring-accent/40"
             initial={{ height: 6 }}
             animate={inView ? { height: `${Math.max(4, (r.total / max) * 170)}px` } : undefined}
             transition={{ duration: 0.9, delay: i * 0.06, ease: [0.22, 1, 0.36, 1] }}
@@ -211,7 +211,7 @@ function HBars({ rows, unit = "", max, gradient = false, empty }) {
             <span className="truncate text-text-primary" title={r.label}>{r.label}</span>
             <span className="shrink-0 font-semibold tabular-nums text-text-secondary">{r.value}{unit}</span>
           </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-white/[0.05]">
+          <div className="h-2.5 overflow-hidden rounded-full bg-text-primary/[0.05]">
             <motion.div
               className={`h-full rounded-full ${gradient ? (r.value < 50 ? "bg-coral" : "bg-gradient-to-r from-cool via-accent to-accent") : "bg-gradient-to-r from-amber to-coral"}`}
               initial={{ width: 0 }}

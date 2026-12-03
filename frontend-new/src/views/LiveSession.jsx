@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
-import { startSession, linkCalibration, estimateGazeFrame, finalizeSession, listTestUis } from "../api/client.js";
+import { startSession, linkCalibration, estimateGazeFrame, finalizeSession, listTestUis, addSessionNote, deleteSession } from "../api/client.js";
 import { renderUrl } from "../api/render.js";
 import { apiUrl } from "../api/base.js";
 import { CAMERA_CONSTRAINTS, checkPosition } from "../api/calibration.js";
@@ -52,7 +52,7 @@ function formatClock(ms) {
 /** Real webcam-driven recording session -- ported from
  * frontend/src/views/LiveSession.jsx, restyled. Same API calls, same gaze
  * capture loop, same gating logic. */
-export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavigate }) {
+export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavigate, registerLeaveGuard }) {
   const { token } = useAuth();
   const { askCameraPermission, cameraConsentDialog } = useCameraConsent();
   const [mode, setMode] = useState("fixed");
@@ -76,6 +76,8 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
   const [tab, setTab] = useState("insights");
   const [noteDraft, setNoteDraft] = useState("");
   const [notes, setNotes] = useState([]);
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [noteError, setNoteError] = useState(null);
   const [gazePoint, setGazePoint] = useState(null);
   const [gazeWarning, setGazeWarning] = useState(null);
 
@@ -313,11 +315,14 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
       return;
     }
 
+    let created = null;
     try {
-      const created = await startSession(token, {
+      created = await startSession(token, {
         mode: mode === "url" ? "url" : mode === "image" ? "image" : "test_ui",
         uiPage: mode === "fixed" ? selectedPage : undefined,
         targetUrl: mode === "url" ? renderedPage.url : undefined,
+        // the exact capture previewed above, so the boxes match what's shown
+        captureId: mode === "url" ? renderedPage.capture_id : undefined,
         label: mode === "image" ? upload.title.trim() : undefined,
         imageBase64: mode === "image" ? upload.dataUrl : undefined,
         elements: mode === "image"
@@ -335,6 +340,8 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
         setStartErrorDetail(link.message);
         setNeedsRecalibration(true);
         streamRef.current?.getTracks().forEach((t) => t.stop());
+        // Nothing was recorded: don't leave an empty test in the list.
+        deleteSession(token, created.id).catch(() => {});
         setStarting(false);
         return;
       }
@@ -342,11 +349,13 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
       setSession(created);
       setElapsedMs(0);
       setNotes([]);
+      setNoteError(null);
       setGazePoint(null);
       setGazeWarning(null);
     } catch (err) {
       setStartError(err.message || "Couldn't start the session.");
       streamRef.current?.getTracks().forEach((t) => t.stop());
+      if (created) deleteSession(token, created.id).catch(() => {});
     } finally {
       setStarting(false);
     }
@@ -367,22 +376,69 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
     onSessionEnd?.(finishedSession.id);
   }
 
-  function handleSaveNote() {
-    if (!noteDraft.trim()) return;
-    setNotes((prev) => [{ text: noteDraft.trim(), at: formatClock(elapsedMs) }, ...prev]);
-    setNoteDraft("");
+  // Throw the recording away: camera off, test deleted, nothing analysed.
+  async function handleDiscard() {
+    const discarded = session;
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    clearTimeout(gazeTimerRef.current);
+    setSession(null);
+    if (discarded) await deleteSession(token, discarded.id);
+  }
+
+  // While recording, leaving must be a choice, not an accident: the browser
+  // asks before the tab closes or reloads, and App asks before an in-app
+  // page change (LeaveTestDialog). The refs keep the latest handlers without
+  // re-registering on every render.
+  const endRef = useRef(null);
+  const discardRef = useRef(null);
+  endRef.current = handleEnd;
+  discardRef.current = handleDiscard;
+  useEffect(() => {
+    if (!session) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    registerLeaveGuard?.({
+      finish: () => endRef.current?.(),
+      discard: () => discardRef.current?.(),
+    });
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      registerLeaveGuard?.(null);
+    };
+  }, [session, registerLeaveGuard]);
+
+  // Saved as they're typed, so a note survives a crash or a closed tab, and
+  // ends up on the report and in its PDF.
+  async function handleSaveNote() {
+    const text = noteDraft.trim();
+    if (!text || !session || noteSaving) return;
+    const atMs = elapsedMs;
+    setNoteSaving(true);
+    setNoteError(null);
+    try {
+      await addSessionNote(token, session.id, text, atMs);
+      setNotes((prev) => [{ text, at: formatClock(atMs) }, ...prev]);
+      setNoteDraft("");
+    } catch (err) {
+      setNoteError(err.message || "Couldn't save the note. Try again.");
+    } finally {
+      setNoteSaving(false);
+    }
   }
 
   const pageLabel = mode === "url" ? (renderedPage?.url || urlInput).replace(/^https?:\/\//, "")
     : mode === "image" ? (upload?.title.trim() || "your screenshot")
     : pageInfo(selectedPage).name;
-  const btn = "rounded-full bg-accent font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)]";
+  const btn = "rounded-full bg-accent font-semibold text-[#050507] transition-shadow hover:brightness-110";
   const errorBox = "rounded-[16px] border border-coral/40 bg-coral/10 px-4 py-3 text-[15px] text-text-primary";
 
   if (!calibrationSessionId) {
     return (
       <div className="flex min-h-[calc(100vh-90px)] items-center justify-center px-4 py-12">
-        <div className="relative w-full max-w-lg overflow-hidden rounded-[28px] border border-white/10 bg-surface/70 p-10 text-center backdrop-blur-xl">
+        <div className="relative w-full max-w-lg overflow-hidden rounded-[28px] border border-border bg-surface/70 p-10 text-center backdrop-blur-xl">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(60% 70% at 50% 0%, rgb(var(--color-accent) / 0.14), transparent 70%)" }} />
           <div className="relative">
             <div className="mx-auto flex w-fit"><IrisMark size={56} wander /></div>
@@ -415,12 +471,12 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
           </p>
         </Reveal>
 
-        <div className="mt-8 flex w-fit rounded-full border border-white/10 bg-surface/60 p-1 backdrop-blur">
+        <div className="mt-8 flex w-fit rounded-full border border-border bg-surface/60 p-1 backdrop-blur">
           {[["fixed", "Sample pages"], ["url", "My own website"], ["image", "Upload a screenshot"]].map(([id, label]) => (
             <button
               key={id}
               onClick={() => setMode(id)}
-              className={`relative rounded-full px-5 py-2.5 text-[15px] font-medium transition-colors ${mode === id ? "text-[#0A0E14]" : "text-text-secondary hover:text-text-primary"}`}
+              className={`relative rounded-full px-5 py-2.5 text-[15px] font-medium transition-colors ${mode === id ? "text-[#050507]" : "text-text-secondary hover:text-text-primary"}`}
             >
               {mode === id && <motion.span layoutId="test-mode-pill" className="absolute inset-0 -z-10 rounded-full bg-accent" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
               {label}
@@ -442,10 +498,10 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
                       className={`group relative block w-full overflow-hidden rounded-[22px] border bg-surface/60 p-3 text-left backdrop-blur transition-all duration-300 ${
                         picked
                           ? "border-accent/70 shadow-[0_20px_60px_-25px_rgb(var(--color-accent)/0.6)]"
-                          : "border-white/10 hover:-translate-y-0.5 hover:border-white/25"
+                          : "border-border hover:-translate-y-0.5 hover:border-text-secondary/40"
                       }`}
                     >
-                      <div className="relative aspect-[16/10] overflow-hidden rounded-[14px] border border-white/10 bg-white">
+                      <div className="relative aspect-[16/10] overflow-hidden rounded-[14px] border border-border bg-white">
                         <iframe
                           src={apiUrl(`/test-uis/${pageId}/index.html`)}
                           title={`${info.name} preview`}
@@ -454,7 +510,7 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
                           className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[0.25] border-0"
                         />
                         {picked && (
-                          <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-[14px] font-bold text-[#0A0E14] shadow-lg">✓</span>
+                          <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-[14px] font-bold text-[#050507] shadow-lg">✓</span>
                         )}
                       </div>
                       <div className="px-2 pb-2 pt-4">
@@ -470,7 +526,7 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
         )}
 
         {mode === "url" && (
-          <div className="mt-8 rounded-[24px] border border-white/10 bg-surface/60 p-6 backdrop-blur sm:p-8">
+          <div className="mt-8 rounded-[24px] border border-border bg-surface/60 p-6 backdrop-blur sm:p-8">
             <p className="text-[15px] leading-relaxed text-text-secondary">
               We take a picture of your page and find the buttons, links and forms on it. You'll look at that picture during the test, so it won't scroll or click.
             </p>
@@ -481,7 +537,7 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
                 onChange={(e) => setUrlInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handlePreviewUrl()}
                 placeholder="https://your-website.com"
-                className="h-12 flex-1 rounded-full border border-white/10 bg-bg/60 px-5 text-[15px] text-text-primary outline-none transition-all placeholder:text-text-secondary/60 focus:border-accent/70 focus:ring-4 focus:ring-accent/15"
+                className="h-12 flex-1 rounded-full border border-border bg-bg/60 px-5 text-[15px] text-text-primary outline-none transition-all placeholder:text-text-secondary/60 focus:border-accent/70 focus:ring-4 focus:ring-accent/15"
               />
               <button onClick={handlePreviewUrl} disabled={rendering || !urlInput.trim()} className={`h-12 px-6 text-[15px] disabled:opacity-50 ${btn}`}>
                 {rendering ? "Loading…" : "Load page"}
@@ -491,7 +547,7 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
             {renderError && <div className={`mt-4 ${errorBox}`}>{renderError}</div>}
 
             {rendering && (
-              <div className="mt-5 flex flex-col items-center rounded-[18px] border border-white/10 bg-bg/40 py-12 text-center">
+              <div className="mt-5 flex flex-col items-center rounded-[18px] border border-border bg-bg/40 py-12 text-center">
                 <IrisMark size={40} wander />
                 <p className="mt-3 text-[15px] text-text-secondary">Opening the page and finding what's clickable…</p>
               </div>
@@ -502,7 +558,7 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
                 <p className="mb-3 text-[14px] text-text-secondary">
                   Found <span className="font-semibold text-accent">{renderedPage.elements.length}</span> things people can click or read. Each one is outlined below.
                 </p>
-                <div className="max-h-[520px] overflow-y-auto rounded-[18px] border border-white/10 bg-bg">
+                <div className="max-h-[520px] overflow-y-auto rounded-[18px] border border-border bg-bg">
                 <div className="relative">
                   {renderedPage.screenshot_base64 && (
                     <img src={`data:image/png;base64,${renderedPage.screenshot_base64}`} alt="Your page" className="block w-full" />
@@ -555,9 +611,9 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
           </div>
         )}
 
-        <div className="sticky bottom-4 z-20 mt-10 flex flex-col items-center justify-between gap-4 rounded-full border border-white/10 bg-surface/80 py-3 pl-6 pr-3 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:flex-row">
+        <div className="sticky bottom-4 z-20 mt-10 flex flex-col items-center justify-between gap-4 rounded-full border border-border bg-surface/80 py-3 pl-6 pr-3 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:flex-row">
           <div className="flex items-center gap-3 text-[15px]">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-accent shadow-[0_0_10px_rgb(var(--color-accent))]" />
+            <span className="h-2 w-2 shrink-0 rounded-full bg-accent" />
             <span className="text-text-secondary">Testing:</span>
             <span className="truncate font-semibold text-text-primary">{pageLabel || "pick a page"}</span>
           </div>
@@ -575,7 +631,7 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
 
   return (
     <div className="flex h-[calc(100vh-90px)] flex-col gap-3 overflow-hidden px-3 pb-3 pt-3 sm:px-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-full border border-white/10 bg-surface/70 py-2 pl-5 pr-2 backdrop-blur-xl">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-full border border-border bg-surface/70 py-2 pl-5 pr-2 backdrop-blur-xl">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex items-center gap-2 rounded-full bg-coral/15 px-3 py-1.5 text-[14px] font-semibold text-coral">
             <span className="h-2 w-2 animate-pulse rounded-full bg-coral" />
@@ -593,7 +649,7 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
         <section ref={areaRef} className="relative flex flex-1 items-center justify-center overflow-hidden">
           <div
             ref={stageRef}
-            className={`relative overflow-hidden rounded-[20px] border border-white/10 bg-surface ${isShot ? "" : "h-full w-full"}`}
+            className={`relative overflow-hidden rounded-[20px] border border-border bg-surface ${isShot ? "" : "h-full w-full"}`}
             style={isShot && boxSize ? { width: boxSize.w, height: boxSize.h } : undefined}
           >
             {isShot && shotPage?.src ? (
@@ -634,7 +690,7 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
         </section>
 
         <aside className="flex w-[240px] shrink-0 flex-col gap-3 overflow-y-auto lg:w-[300px]">
-          <div className="overflow-hidden rounded-[20px] border border-white/10 bg-surface/70 backdrop-blur">
+          <div className="overflow-hidden rounded-[20px] border border-border bg-surface/70 backdrop-blur">
             <div className="relative aspect-video">
               <video ref={videoRef} autoPlay muted playsInline className="h-full w-full -scale-x-100 object-cover" />
               <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-bg/70 px-2.5 py-1 text-[12px] font-medium text-text-primary backdrop-blur">
@@ -649,7 +705,7 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
             </div>
           </div>
 
-          <div className="rounded-[20px] border border-white/10 bg-surface/70 p-5 backdrop-blur">
+          <div className="rounded-[20px] border border-border bg-surface/70 p-5 backdrop-blur">
             <div className="text-[16px] font-semibold text-text-primary">Tips for a good test</div>
             <ul className="mt-3 space-y-2.5 text-[14px] leading-snug text-text-secondary">
               {["Sit where you sat during setup", "Use the page like a real visitor", "About a minute is plenty", "Press Finish when you're done"].map((t) => (
@@ -658,23 +714,24 @@ export default function LiveSession({ calibrationSessionId, onSessionEnd, onNavi
             </ul>
           </div>
 
-          <div className="rounded-[20px] border border-white/10 bg-surface/70 p-5 backdrop-blur">
+          <div className="rounded-[20px] border border-border bg-surface/70 p-5 backdrop-blur">
             <div className="text-[16px] font-semibold text-text-primary">Notes</div>
             <textarea
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
               placeholder="Jot down anything you notice…"
-              className="mt-3 h-24 w-full resize-none rounded-[14px] border border-white/10 bg-bg/60 p-3 text-[14px] text-text-primary outline-none transition-all placeholder:text-text-secondary/60 focus:border-accent/70 focus:ring-4 focus:ring-accent/15"
+              className="mt-3 h-24 w-full resize-none rounded-[14px] border border-border bg-bg/60 p-3 text-[14px] text-text-primary outline-none transition-all placeholder:text-text-secondary/60 focus:border-accent/70 focus:ring-4 focus:ring-accent/15"
             />
             <div className="mt-2 flex justify-end">
-              <button onClick={handleSaveNote} className="rounded-full border border-white/10 px-4 py-1.5 text-[13px] font-medium text-text-primary hover:border-accent/50 hover:text-accent">
-                Save note
+              <button onClick={handleSaveNote} disabled={noteSaving || !noteDraft.trim()} className="rounded-full border border-border px-4 py-1.5 text-[13px] font-medium text-text-primary hover:border-accent/50 hover:text-accent disabled:opacity-50">
+                {noteSaving ? "Saving…" : "Save note"}
               </button>
             </div>
+            {noteError && <p className="mt-2 text-[13px] text-coral">{noteError}</p>}
             {notes.length > 0 && (
               <div className="mt-3 space-y-2">
                 {notes.map((n, i) => (
-                  <div key={i} className="border-t border-white/10 pt-2 text-[13px] text-text-secondary">
+                  <div key={i} className="border-t border-border pt-2 text-[13px] text-text-secondary">
                     <span className="font-mono text-text-primary">{n.at}</span> · {n.text}
                   </div>
                 ))}

@@ -7,6 +7,7 @@ them in order and is the only place that knows about all of them.
 POST /api/sessions                 -> create
 POST /api/sessions/{id}/calibration -> link calibration + train gaze model
 POST /api/sessions/{id}/gaze        -> append gaze batches
+POST /api/sessions/{id}/notes       -> save a note typed during the recording
 POST /api/sessions/{id}/finalize    -> attribution -> agents -> reports
 GET  /api/sessions/{id}/report      -> the finished report (202 while pending)
 ```

@@ -92,7 +92,7 @@ function ConsentDialog({ purpose, onAnswer }) {
         aria-modal="true"
         aria-labelledby="camera-consent-title"
         aria-describedby="camera-consent-why"
-        className="w-full max-w-[460px] rounded-[24px] border border-white/10 bg-surface p-7 text-left shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]"
+        className="w-full max-w-[460px] rounded-[24px] border border-border bg-surface p-7 text-left shadow-[0_30px_80px_-20px_rgba(0,0,0,0.3)]"
         initial={{ opacity: 0, y: 12, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 8, scale: 0.98 }}
@@ -118,7 +118,7 @@ function ConsentDialog({ purpose, onAnswer }) {
           <button
             type="button"
             onClick={() => onAnswer(false)}
-            className="h-11 rounded-full px-6 text-[15px] font-medium text-text-secondary hover:bg-white/[0.06] hover:text-text-primary"
+            className="h-11 rounded-full px-6 text-[15px] font-medium text-text-secondary hover:bg-text-primary/[0.06] hover:text-text-primary"
           >
             Not now
           </button>
@@ -126,7 +126,7 @@ function ConsentDialog({ purpose, onAnswer }) {
             ref={allowRef}
             type="button"
             onClick={() => onAnswer(true)}
-            className="h-11 rounded-full bg-accent px-6 text-[15px] font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)]"
+            className="h-11 rounded-full bg-accent px-6 text-[15px] font-semibold text-[#050507] transition-shadow hover:brightness-110"
           >
             Allow camera
           </button>

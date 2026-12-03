@@ -122,8 +122,9 @@ def init_db(drop: bool = False) -> None:
 # those in place. This is the stopgap init_db's docstring describes, not a
 # migration tool: once anything here needs a backfill, add Alembic instead.
 _ADDED_COLUMNS = {
-    "sessions": {"processing_started_at": "DATETIME"},
-    "users": {"full_name": "VARCHAR(80)", "google_sub": "VARCHAR(64)"},
+    "sessions": {"processing_started_at": "DATETIME", "notes": "JSON"},
+    "users": {"full_name": "VARCHAR(80)", "google_sub": "VARCHAR(64)",
+              "tokens_valid_after": "DATETIME", "email_verified_at": "DATETIME"},
 }
 
 

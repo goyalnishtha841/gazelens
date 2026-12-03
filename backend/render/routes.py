@@ -26,7 +26,9 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
+from api.captures import store_preview
 from api.deps import get_current_user
+from api.models import User
 
 from .capture import (
     DEFAULT_VIEWPORT,
@@ -70,6 +72,9 @@ class CaptureResponse(BaseModel):
     # write -- capture succeeding but the image failing is a real, rare case
     # worth distinguishing from "no screenshot was ever requested".
     screenshot_base64: Optional[str] = None
+    # Pass to POST /api/sessions (capture_id) so the test is scored against
+    # this exact capture rather than a second, possibly different, one.
+    capture_id: Optional[str] = None
 
 
 def _reject_private(url: str) -> None:
@@ -83,8 +88,14 @@ def _reject_private(url: str) -> None:
 
 
 @router.post("/capture", response_model=CaptureResponse)
-async def capture(payload: CaptureRequest) -> CaptureResponse:
-    """Screenshot a URL and detect its elements."""
+def capture(payload: CaptureRequest, user: User = Depends(get_current_user)) -> CaptureResponse:
+    """Screenshot a URL and detect its elements.
+
+    A plain `def`: Chromium takes seconds, and as `async def` the wait sat on
+    the event loop and stalled every other request (live gaze frames
+    included) until the capture finished. FastAPI runs this in its
+    threadpool instead.
+    """
     if not payload.url.startswith(("http://", "https://")):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -128,9 +139,14 @@ async def capture(payload: CaptureRequest) -> CaptureResponse:
         if screenshot_path.exists():
             screenshot_b64 = base64.b64encode(screenshot_path.read_bytes()).decode("ascii")
 
-    data = result.to_dict()
+        data = result.to_dict()
+        # Kept (owned by this user, expiring) so the session can reuse it.
+        # Only a capture with elements can be tested, so only that is kept.
+        capture_id = (store_preview(user.id, payload.url, data, screenshot_path)
+                      if data.get("layout") else None)
+
     data.pop("screenshot_path", None)
-    return CaptureResponse(**data, screenshot_base64=screenshot_b64)
+    return CaptureResponse(**data, screenshot_base64=screenshot_b64, capture_id=capture_id)
 
 
 

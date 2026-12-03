@@ -13,6 +13,7 @@
  *   GET    /api/sessions/{id}               status + next_action
  *   POST   /api/sessions/{id}/calibration   link calibration, train gaze model
  *   POST   /api/sessions/{id}/gaze          append a batch of gaze points
+ *   POST   /api/sessions/{id}/notes         save a note typed during the recording
  *   POST   /api/sessions/{id}/finalize      run attribution -> agents -> report (async)
  *   GET    /api/sessions/{id}/report        the report, or 202 while pending
  *   GET    /api/sessions/meta/test-uis      which ui_page values are valid
@@ -46,7 +47,7 @@ async function handleResponse(res) {
 }
 
 /** mode="test_ui" needs ui_page; mode="url" needs target_url. */
-export async function startSession(token, { mode = "test_ui", uiPage, targetUrl, label, calibrationSessionId, imageBase64, elements } = {}) {
+export async function startSession(token, { mode = "test_ui", uiPage, targetUrl, captureId, label, calibrationSessionId, imageBase64, elements } = {}) {
   const res = await fetch(BASE, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders(token) },
@@ -54,6 +55,8 @@ export async function startSession(token, { mode = "test_ui", uiPage, targetUrl,
       mode,
       ui_page: uiPage ?? null,
       target_url: targetUrl ?? null,
+      // mode="url": the preview's capture, so the boxes match what was shown
+      capture_id: captureId ?? null,
       label: label ?? null,
       calibration_session_id: calibrationSessionId ?? null,
       // mode="image": the uploaded screenshot and the boxes drawn on it
@@ -69,6 +72,21 @@ export async function listSessions(token, { limit = 20, offset = 0, status } = {
   if (status) params.set("status", status);
   const res = await fetch(`${BASE}?${params}`, { headers: authHeaders(token) });
   return handleResponse(res);
+}
+
+/**
+ * Every session, newest first, fetched page by page (the API caps a page at
+ * 100). For the Sessions page and Home, whose counts and search must cover
+ * every test, not just the newest page.
+ */
+export async function listAllSessions(token) {
+  const pageSize = 100;
+  const all = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await listSessions(token, { limit: pageSize, offset });
+    all.push(...page.sessions);
+    if (page.sessions.length < pageSize || all.length >= page.total) return all;
+  }
 }
 
 export async function getSession(token, sessionId) {
@@ -116,6 +134,16 @@ export async function appendGaze(token, sessionId, points) {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders(token) },
     body: JSON.stringify({ gaze: points }),
+  });
+  return handleResponse(res);
+}
+
+/** Save one note typed during the recording ({ text, at_ms }). */
+export async function addSessionNote(token, sessionId, text, atMs) {
+  const res = await fetch(`${BASE}/${sessionId}/notes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({ text, at_ms: Math.max(0, Math.round(atMs || 0)) }),
   });
   return handleResponse(res);
 }

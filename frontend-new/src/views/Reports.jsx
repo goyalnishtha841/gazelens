@@ -34,7 +34,7 @@ export default function Reports({ onNavigate, onOpenSession }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by page or website"
-              className="h-12 w-full rounded-full border border-white/10 bg-surface/60 pl-11 pr-4 text-[15px] text-text-primary outline-none backdrop-blur transition-all placeholder:text-text-secondary/60 focus:border-accent/70 focus:ring-4 focus:ring-accent/15"
+              className="h-12 w-full rounded-full border border-border bg-surface/60 pl-11 pr-4 text-[15px] text-text-primary outline-none backdrop-blur transition-all placeholder:text-text-secondary/60 focus:border-accent/70 focus:ring-4 focus:ring-accent/15"
             />
           </div>
         )}
@@ -44,7 +44,7 @@ export default function Reports({ onNavigate, onOpenSession }) {
       {error && <ErrorNote error={error} />}
       {!loading && !error && items.length === 0 && <NoReports onNavigate={onNavigate} what="Your reports" />}
       {items.length > 0 && shown.length === 0 && (
-        <div className="mt-10 rounded-[22px] border border-white/10 bg-surface/60 py-14 text-center text-[15px] text-text-secondary">Nothing matches "{query}".</div>
+        <div className="mt-10 rounded-[22px] border border-border bg-surface/60 py-14 text-center text-[15px] text-text-secondary">Nothing matches "{query}".</div>
       )}
 
       <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -83,14 +83,14 @@ function ReportCard({ item, index, token, onOpen }) {
       viewport={{ once: true, margin: "-40px" }}
       transition={{ duration: 0.5, delay: Math.min(index, 6) * 0.06 }}
       onClick={onOpen}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-[24px] border border-white/10 bg-surface/70 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-[0_24px_60px_-25px_rgb(var(--color-accent)/0.45)]"
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-[24px] border border-border bg-surface/70 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-[0_24px_60px_-25px_rgb(var(--color-accent)/0.45)]"
     >
-      <div className="relative h-[190px] overflow-hidden border-b border-white/10 bg-bg/60">
+      <div className="relative h-[190px] overflow-hidden border-b border-border bg-bg/60">
         <div className="h-full w-full transition-transform duration-500 group-hover:scale-[1.03]">
           <ReportImage token={token} sessionId={session.id} kind="heatmap" alt={`Heatmap for ${pageName(session)}`} cover />
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface to-transparent" />
-        {q && <span className={`absolute left-3 top-3 rounded-full border border-white/10 bg-bg/85 px-2.5 py-1 text-[12px] font-semibold backdrop-blur ${q.cls}`}>{q.label}</span>}
+        {q && <span className={`absolute left-3 top-3 rounded-full border border-border bg-bg/85 px-2.5 py-1 text-[12px] font-semibold backdrop-blur ${q.cls}`}>{q.label}</span>}
       </div>
       <div className="flex flex-1 flex-col p-5">
         <div className="text-[13px] text-text-secondary">{shortDate(session.created_at)}</div>
@@ -100,13 +100,13 @@ function ReportCard({ item, index, token, onOpen }) {
             {issues.length ? `${issues.length} to fix` : "Nothing to fix"}
           </span>
           {high > 0 && <span className="rounded-full bg-coral/15 px-3 py-1 text-coral">{high} urgent</span>}
-          {fixes > 0 && <span className="rounded-full bg-white/[0.06] px-3 py-1 text-text-primary">{fixes} {fixes === 1 ? "fix" : "fixes"} suggested</span>}
+          {fixes > 0 && <span className="rounded-full bg-text-primary/[0.05] px-3 py-1 text-text-primary">{fixes} {fixes === 1 ? "fix" : "fixes"} suggested</span>}
         </div>
         <div className="mt-auto flex items-center justify-between gap-3 pt-5">
           <button
             onClick={download}
             disabled={pdf === "busy"}
-            className="flex items-center gap-2 rounded-full border border-white/10 px-4 py-2 text-[13px] font-medium text-text-primary transition-colors hover:border-accent/50 hover:text-accent disabled:opacity-60"
+            className="flex items-center gap-2 rounded-full border border-border px-4 py-2 text-[13px] font-medium text-text-primary transition-colors hover:border-accent/50 hover:text-accent disabled:opacity-60"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
             {pdf === "busy" ? "Preparing…" : pdf === "error" ? "PDF not ready" : "PDF"}

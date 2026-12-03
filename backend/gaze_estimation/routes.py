@@ -128,13 +128,16 @@ def _to_pupil(p):
 
 
 @router.post("/models/{session_id}/train", response_model=TrainResponse)
-async def train(
+def train(
     session_id: str,
     payload: Optional[TrainRequest] = None,
     user: User = Depends(get_current_user),
     db: DBSession = Depends(get_db),
 ) -> TrainResponse:
     """Fit a per-session gaze model from that session's calibration data.
+
+    A plain `def`: cross-validated model selection is CPU work, and as
+    `async def` it held up every other request (live gaze frames included).
 
     Per session, per sitting: the pupil-to-screen mapping depends on head
     position, seating distance, lighting and camera angle, none of which

@@ -138,16 +138,16 @@ export default function GoogleSignIn({ mode = "signin", onError }) {
   return (
     <div className="mt-6">
       <div className="flex items-center gap-3 text-[13px] text-text-secondary">
-        <span className="h-px flex-1 bg-white/10" />
+        <span className="h-px flex-1 bg-text-primary/10" />
         or
-        <span className="h-px flex-1 bg-white/10" />
+        <span className="h-px flex-1 bg-text-primary/10" />
       </div>
 
       <div ref={boxRef} className={`group relative mt-6 h-12 w-full ${busy ? "pointer-events-none" : ""}`}>
         {/* What people see. */}
         <div
           aria-hidden="true"
-          className={`flex h-full items-center justify-center gap-3 rounded-full border border-white/15 bg-white/[0.04] text-[15px] font-semibold text-text-primary transition-all group-hover:border-white/30 group-hover:bg-white/[0.08] group-focus-within:border-accent/70 group-focus-within:ring-4 group-focus-within:ring-accent/15 ${ready ? "" : "opacity-60"}`}
+          className={`flex h-full items-center justify-center gap-3 rounded-full border border-text-secondary/25 bg-text-primary/[0.05] text-[15px] font-semibold text-text-primary transition-all group-hover:border-text-secondary/40 group-hover:bg-text-primary/[0.06] group-focus-within:border-accent/70 group-focus-within:ring-4 group-focus-within:ring-accent/15 ${ready ? "" : "opacity-60"}`}
         >
           <GoogleMark />
           {label}

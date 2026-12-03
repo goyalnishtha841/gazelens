@@ -18,7 +18,7 @@ from pathlib import Path
 import secrets
 import warnings
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Optional, Tuple
 
 import bcrypt
 import jwt
@@ -188,12 +188,25 @@ def decode_access_token(token: str) -> Optional[str]:
     Returns None rather than raising so callers can't accidentally distinguish
     expired from forged from malformed and leak that distinction to a client.
     """
+    claims = decode_access_token_claims(token)
+    return claims[0] if claims else None
+
+
+def decode_access_token_claims(token: str) -> Optional[Tuple[str, Optional[int]]]:
+    """Token -> (user id, issued-at in epoch seconds), or None if invalid.
+
+    issued-at lets get_current_user refuse tokens minted before the account's
+    tokens_valid_after (a password change signs out every other device).
+    """
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
     except jwt.PyJWTError:
         return None
     sub = payload.get("sub")
-    return sub if isinstance(sub, str) and sub else None
+    if not (isinstance(sub, str) and sub):
+        return None
+    iat = payload.get("iat")
+    return sub, (int(iat) if isinstance(iat, (int, float)) else None)
 
 
 __all__ = [
@@ -202,6 +215,7 @@ __all__ = [
     "validate_password",
     "create_access_token",
     "decode_access_token",
+    "decode_access_token_claims",
     "PasswordError",
     "MIN_PASSWORD_LENGTH",
     "MAX_PASSWORD_BYTES",

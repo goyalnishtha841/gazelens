@@ -321,9 +321,9 @@ try:
                 lambda: routes.submit_samples(full_id, SubmitSamplesRequest(
                     point_index=0, frames=[FRAME]), user=SOMEONE_ELSE, db=None), 404)
     expect_http("someone else completes it",
-                routes.complete_calibration(full_id, user=SOMEONE_ELSE, db=None), 404)
+                lambda: routes.complete_calibration(full_id, user=SOMEONE_ELSE, db=None), 404)
     expect_http("someone else deletes it",
-                routes.delete_session(full_id, user=SOMEONE_ELSE, db=None), 404)
+                lambda: routes.delete_session(full_id, user=SOMEONE_ELSE, db=None), 404)
     check("...and it is still there afterwards", (tmp_dir / f"{full_id}.json").exists())
     check("someone else's listing is empty",
           run(routes.list_sessions(user=SOMEONE_ELSE, db=None)) == [])
@@ -348,7 +348,7 @@ try:
     run(routes.delete_session(full_id, user=ME, db=None))
     check("deleted session's JSON is gone", not (tmp_dir / f"{full_id}.json").exists())
     check("deleted session's CSV is gone", not csv_path.exists())
-    expect_http("deleting a session twice", routes.delete_session(full_id, user=ME, db=None), 404)
+    expect_http("deleting a session twice", lambda: routes.delete_session(full_id, user=ME, db=None), 404)
 
 finally:
     cv.set_pipeline(None)

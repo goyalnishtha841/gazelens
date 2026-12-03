@@ -116,7 +116,7 @@ export default function GazeHero() {
         }}
       />
 
-      <div className="overflow-hidden rounded-[14px] border border-border bg-surface shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)]">
+      <div className="overflow-hidden rounded-[14px] border border-border bg-surface shadow-[0_24px_60px_-20px_rgba(0,0,0,0.2)]">
         {/* browser chrome */}
         <div className="flex items-center gap-3 border-b border-border bg-raised px-4 py-2.5">
           <div className="flex gap-1.5" aria-hidden="true">
@@ -138,7 +138,7 @@ export default function GazeHero() {
         <div
           role="img"
           aria-label="Animated example: someone's eyes move over a product page, colour builds up where they looked, and GazeLens points out that the Add to cart button was noticed late."
-          className="relative aspect-[16/10] w-full select-none overflow-hidden bg-[#F7F5F0] text-[#1d232b] dark:bg-[#111A26] dark:text-[#E6EDF5]"
+          className="relative aspect-[16/10] w-full select-none overflow-hidden bg-[#F7F5F0] text-[#1d232b] dark:bg-[#14110F] dark:text-[#F2EEE9]"
           style={{ containerType: "inline-size" }}
         >
           <MockProductPage />
@@ -160,7 +160,7 @@ export default function GazeHero() {
                   width: `${f.r * 2}%`,
                   height: `${f.r * 3.2}%`,
                   background:
-                    "radial-gradient(closest-side, rgba(255,107,90,0.85), rgba(255,181,71,0.6) 35%, rgba(46,230,197,0.35) 62%, rgba(91,140,255,0.15) 80%, transparent)",
+                    "radial-gradient(closest-side, rgba(217,97,76,0.85), rgba(255,200,87,0.6) 35%, rgba(255,200,87,0.32) 62%, rgba(15,59,89,0.35) 80%, transparent)",
                 }}
               />
             ))}
@@ -174,7 +174,7 @@ export default function GazeHero() {
                 <motion.line
                   key={`l${i}`}
                   x1={prev.x * 1.6} y1={prev.y} x2={f.x * 1.6} y2={f.y}
-                  className="stroke-[#0A0E14] dark:stroke-[#E8EEF5]"
+                  className="stroke-[#050507] dark:stroke-[#F2EEE9]"
                   strokeOpacity="0.55" strokeWidth="0.45" strokeDasharray="1.6 1.2"
                   initial={{ pathLength: 0 }}
                   animate={{ pathLength: 1 }}
@@ -190,8 +190,8 @@ export default function GazeHero() {
                 transition={{ type: "spring", stiffness: 400, damping: 22 }}
                 style={{ transformOrigin: `${f.x * 1.6}px ${f.y}px` }}
               >
-                <circle cx={f.x * 1.6} cy={f.y} r="2.6" className="fill-[#0A0E14] dark:fill-[#2EE6C5]" />
-                <text x={f.x * 1.6} y={f.y + 0.95} textAnchor="middle" fontSize="2.6" fontWeight="700" fontFamily="Outfit, sans-serif" className="fill-[#2EE6C5] dark:fill-[#0A0E14]">
+                <circle cx={f.x * 1.6} cy={f.y} r="2.6" className="fill-[#050507] dark:fill-[#DBA12C]" />
+                <text x={f.x * 1.6} y={f.y + 0.95} textAnchor="middle" fontSize="2.6" fontWeight="700" fontFamily="Archivo, Inter, sans-serif" className="fill-[#DBA12C] dark:fill-[#050507]">
                   {i + 1}
                 </text>
               </motion.g>
@@ -203,7 +203,7 @@ export default function GazeHero() {
             {showAois && AOIS.map((a, i) => (
               <motion.div
                 key={a.label}
-                className="pointer-events-none absolute rounded-[3px] border border-dashed border-[#0E9F88]"
+                className="pointer-events-none absolute rounded-[3px] border border-dashed border-[#7AA5C9]"
                 style={{ left: `${a.x}%`, top: `${a.y}%`, width: `${a.w}%`, height: `${a.h}%` }}
                 initial={{ opacity: 0, scale: 1.04 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -211,7 +211,7 @@ export default function GazeHero() {
                 transition={{ delay: reduce ? 0 : i * 0.08, duration: 0.3 }}
               >
                 <span
-                  className="absolute -top-[1px] left-[-1px] -translate-y-full rounded-t-[3px] bg-[#0E9F88] px-1.5 py-[1px] font-mono text-white"
+                  className="absolute -top-[1px] left-[-1px] -translate-y-full rounded-t-[3px] bg-[#7AA5C9] px-1.5 py-[1px] font-mono text-white"
                   style={{ fontSize: "1.25cqw" }}
                 >
                   {a.label}
@@ -223,20 +223,20 @@ export default function GazeHero() {
           {/* the live gaze cursor */}
           {!reduce && phase === "tracking" && (
             <motion.div
-              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 text-[#0E9F88]"
+              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 text-[#7AA5C9]"
               style={{ left, top }}
             >
-              <div className="rounded-full bg-[#2EE6C5]/15 p-0.5 shadow-[0_0_18px_4px_rgba(46,230,197,0.45)]">
+              <div className="rounded-full bg-[#DBA12C]/15 p-0.5">
                 <IrisMark size={30} />
               </div>
             </motion.div>
           )}
 
           {/* live readout */}
-          <div className="absolute bottom-[4%] left-[2.5%] z-10 rounded-md bg-[#0A0E14]/85 px-2 py-1 font-mono text-white backdrop-blur" style={{ fontSize: "1.3cqw" }}>
+          <div className="absolute bottom-[4%] left-[2.5%] z-10 rounded-md bg-[#050507]/85 px-2 py-1 font-mono text-white backdrop-blur" style={{ fontSize: "1.3cqw" }}>
             {phase === "tracking"
-              ? current ? <>looking at <span className="text-[#2EE6C5]">{current.el}</span></> : "watching where you look"
-              : <>7 places looked at · <span className="text-[#2EE6C5]">5 parts of the page</span></>}
+              ? current ? <>looking at <span className="text-[#DBA12C]">{current.el}</span></> : "watching where you look"
+              : <>7 places looked at · <span className="text-[#DBA12C]">5 parts of the page</span></>}
           </div>
         </div>
       </div>
@@ -249,7 +249,7 @@ export default function GazeHero() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ type: "spring", stiffness: 260, damping: 24 }}
-            className="absolute -bottom-8 right-3 z-20 w-[min(330px,85%)] rounded-card border border-amber/40 bg-raised p-3.5 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.6)] sm:-right-6"
+            className="absolute -bottom-8 right-3 z-20 w-[min(330px,85%)] rounded-card border border-amber/40 bg-raised p-3.5 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.22)] sm:-right-6"
           >
             <div className="flex items-center gap-2 text-[12px] font-semibold text-amber">
               <span className="h-1.5 w-1.5 rounded-full bg-amber" /> Worth fixing
@@ -278,7 +278,7 @@ function MockProductPage() {
   return (
     <div className="absolute inset-0" aria-hidden="true">
       {/* site nav */}
-      <div className="absolute inset-x-0 top-0 flex h-[10%] items-center justify-between bg-white px-[5%] shadow-[0_1px_0_#e7e3da] dark:bg-[#0D141E] dark:shadow-[0_1px_0_#1f2a3a]">
+      <div className="absolute inset-x-0 top-0 flex h-[10%] items-center justify-between bg-white px-[5%] shadow-[0_1px_0_#e7e3da] dark:bg-[#0F0C0B] dark:shadow-[0_1px_0_#251F1B]">
         <span className="font-semibold tracking-tight" style={fs(1.9)}>Trailhead</span>
         <span className="flex gap-[3cqw] text-[#5b636d] dark:text-[#9AA9BC]" style={fs(1.35)}>
           <span>Audio</span><span>Outdoor</span><span>Deals</span><span>Cart (0)</span>
@@ -286,13 +286,13 @@ function MockProductPage() {
       </div>
 
       {/* product photo */}
-      <div className="absolute left-[5%] top-[16%] flex h-[64%] w-[42%] items-center justify-center rounded-[1cqw] bg-gradient-to-br from-[#e9e4da] to-[#d9d2c4] dark:from-[#1c2738] dark:to-[#141e2c]">
+      <div className="absolute left-[5%] top-[16%] flex h-[64%] w-[42%] items-center justify-center rounded-[1cqw] bg-gradient-to-br from-[#e9e4da] to-[#d9d2c4] dark:from-[#221C18] dark:to-[#1A1513]">
         <svg viewBox="0 0 120 100" className="w-[62%]">
           <path d="M22 62 C22 25 98 25 98 62" fill="none" className="stroke-[#2b3138] dark:stroke-[#c9d3df]" strokeWidth="7" strokeLinecap="round" />
           <rect x="12" y="55" width="22" height="32" rx="9" className="fill-[#2b3138] dark:fill-[#c9d3df]" />
           <rect x="86" y="55" width="22" height="32" rx="9" className="fill-[#2b3138] dark:fill-[#c9d3df]" />
-          <rect x="17" y="60" width="12" height="22" rx="5" className="fill-[#4a7c74] dark:fill-[#2b8f80]" />
-          <rect x="91" y="60" width="12" height="22" rx="5" className="fill-[#4a7c74] dark:fill-[#2b8f80]" />
+          <rect x="17" y="60" width="12" height="22" rx="5" className="fill-[#3D6A8C] dark:fill-[#4E7FA6]" />
+          <rect x="91" y="60" width="12" height="22" rx="5" className="fill-[#3D6A8C] dark:fill-[#4E7FA6]" />
         </svg>
       </div>
 
@@ -309,17 +309,17 @@ function MockProductPage() {
       <div className="absolute left-[53%] top-[41%]">
         <div className="text-[#5b636d] dark:text-[#9AA9BC]" style={fs(1.2)}>Colour</div>
         <div className="mt-[0.6cqw] flex gap-[0.9cqw]">
-          {["#2b3138", "#4a7c74", "#c9b79a"].map((c, i) => (
-            <span key={c} className={`rounded-full ${i === 0 ? "ring-[0.2cqw] ring-[#2b3138] ring-offset-[0.25cqw] ring-offset-[#F7F5F0] dark:ring-[#c9d3df] dark:ring-offset-[#111A26]" : ""}`} style={{ background: c, width: "2.4cqw", height: "2.4cqw" }} />
+          {["#2b3138", "#3D6A8C", "#c9b79a"].map((c, i) => (
+            <span key={c} className={`rounded-full ${i === 0 ? "ring-[0.2cqw] ring-[#2b3138] ring-offset-[0.25cqw] ring-offset-[#F7F5F0] dark:ring-[#c9d3df] dark:ring-offset-[#14110F]" : ""}`} style={{ background: c, width: "2.4cqw", height: "2.4cqw" }} />
           ))}
         </div>
       </div>
       <div className="absolute left-[53%] top-[52%] w-[38%] space-y-[0.8cqw]">
         {[100, 92, 70].map((w) => (
-          <div key={w} className="rounded-full bg-[#ddd8ce] dark:bg-[#243247]" style={{ width: `${w}%`, height: "0.9cqw" }} />
+          <div key={w} className="rounded-full bg-[#ddd8ce] dark:bg-[#2A231E]" style={{ width: `${w}%`, height: "0.9cqw" }} />
         ))}
       </div>
-      <div className="absolute left-[53%] top-[66%] flex h-[10%] w-[30%] items-center justify-center rounded-[0.8cqw] bg-[#1f3a5f] font-medium text-white dark:bg-[#3567d6]" style={fs(1.55)}>
+      <div className="absolute left-[53%] top-[66%] flex h-[10%] w-[30%] items-center justify-center rounded-[0.8cqw] bg-[#0F3B59] font-medium text-white dark:bg-[#0F3B59]" style={fs(1.55)}>
         Add to cart
       </div>
       <div className="absolute left-[85%] top-[69%] text-[#5b636d] underline dark:text-[#9AA9BC]" style={fs(1.3)}>Save</div>

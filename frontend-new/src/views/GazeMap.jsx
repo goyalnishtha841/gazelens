@@ -60,14 +60,14 @@ function MapBody({ item, onOpenSession }) {
         <VisualTabs sessionId={session.id} />
         <div className="flex flex-col gap-3">
           {facts.map((f) => (
-            <div key={f.label} className="rounded-[20px] border border-white/10 bg-surface/60 p-5 backdrop-blur">
+            <div key={f.label} className="rounded-[20px] border border-border bg-surface/60 p-5 backdrop-blur">
               <div className="text-[13px] text-text-secondary">{f.label}</div>
               <div className="mt-1 truncate text-[20px] font-semibold text-text-primary" title={String(f.value)}>{f.value}</div>
             </div>
           ))}
           <button
             onClick={() => onOpenSession?.(session.id)}
-            className="mt-auto h-12 rounded-full border border-white/10 text-[15px] font-medium text-text-primary transition-colors hover:border-accent/50 hover:text-accent"
+            className="mt-auto h-12 rounded-full border border-border text-[15px] font-medium text-text-primary transition-colors hover:border-accent/50 hover:text-accent"
           >
             Open the full report →
           </button>

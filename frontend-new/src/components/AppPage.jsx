@@ -4,7 +4,7 @@ import { Reveal } from "./Motion.jsx";
 import IrisMark from "./IrisMark.jsx";
 import { pageName, shortDate } from "../lib/sessionData.js";
 
-const btn = "rounded-full bg-accent font-semibold text-[#0A0E14] transition-shadow hover:shadow-[0_0_30px_-6px_rgb(var(--color-accent)/0.7)]";
+const btn = "rounded-full bg-accent font-semibold text-[#050507] transition-shadow hover:brightness-110";
 
 /** Big landing-style page title with a serif accent word. */
 export function PageHeader({ title, accent, after = "", subtitle, children }) {
@@ -37,7 +37,7 @@ export function Loading({ text = "Loading your results…" }) {
 /** Shown when there are no finished reports yet. */
 export function NoReports({ onNavigate, what }) {
   return (
-    <div className="relative mt-10 overflow-hidden rounded-[28px] border border-white/10 bg-surface/60 px-6 py-14 text-center backdrop-blur sm:px-12">
+    <div className="relative mt-10 overflow-hidden rounded-[28px] border border-border bg-surface/60 px-6 py-14 text-center backdrop-blur sm:px-12">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(50% 70% at 50% 0%, rgb(var(--color-accent) / 0.12), transparent 70%)" }} />
       <div className="relative">
         <div className="mx-auto flex w-fit"><IrisMark size={56} wander /></div>
@@ -71,7 +71,7 @@ export function SessionPicker({ items, value, onChange }) {
     <div ref={ref} className="relative w-full sm:w-auto">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex h-12 w-full items-center justify-between gap-4 rounded-full border border-white/10 bg-surface/70 pl-5 pr-4 text-left backdrop-blur transition-colors hover:border-white/25 sm:w-[320px]"
+        className="flex h-12 w-full items-center justify-between gap-4 rounded-full border border-border bg-surface/70 pl-5 pr-4 text-left backdrop-blur transition-colors hover:border-text-secondary/40 sm:w-[320px]"
       >
         <span className="min-w-0">
           <span className="block truncate text-[15px] font-semibold text-text-primary">{pageName(current?.session)}</span>
@@ -85,7 +85,7 @@ export function SessionPicker({ items, value, onChange }) {
         {open && (
           <motion.div
             initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
-            className="absolute right-0 z-30 mt-2 max-h-80 w-full overflow-y-auto rounded-[18px] border border-white/10 bg-surface/95 p-1.5 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:w-[320px]"
+            className="absolute right-0 z-30 mt-2 max-h-80 w-full overflow-y-auto rounded-[18px] border border-border bg-surface/95 p-1.5 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.3)] backdrop-blur-xl sm:w-[320px]"
           >
             {items.map(({ session: s, report: r }) => {
               const n = r.pipeline_result?.issues?.length || 0;
@@ -93,7 +93,7 @@ export function SessionPicker({ items, value, onChange }) {
                 <button
                   key={s.id}
                   onClick={() => { onChange(s.id); setOpen(false); }}
-                  className={`flex w-full items-center justify-between gap-3 rounded-[12px] px-3 py-2.5 text-left hover:bg-white/[0.06] ${s.id === current?.session.id ? "bg-white/[0.05]" : ""}`}
+                  className={`flex w-full items-center justify-between gap-3 rounded-[12px] px-3 py-2.5 text-left hover:bg-text-primary/[0.06] ${s.id === current?.session.id ? "bg-text-primary/[0.05]" : ""}`}
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-[14px] font-medium text-text-primary">{pageName(s)}</span>
