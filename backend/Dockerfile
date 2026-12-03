@@ -21,9 +21,10 @@ WORKDIR /app
 
 # libgl1/libglib2.0-0/libgles2/libegl1: OpenCV and MediaPipe's native libs
 # (the face landmarker dlopens libGLESv2 even on CPU). Chromium's own system
-# deps come from `playwright install --with-deps` below.
+# deps come from `playwright install --with-deps` below. libatomic1: the
+# Node.js bundled with newer Playwright releases needs it to run that install.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgles2 libegl1 curl \
+ && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgles2 libegl1 libatomic1 curl \
  && rm -rf /var/lib/apt/lists/*
 
 COPY requirements-server.txt ./
