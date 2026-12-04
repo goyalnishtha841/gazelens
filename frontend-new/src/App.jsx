@@ -36,8 +36,15 @@ const VIEWS = {
 // and can browse every past session and report without a camera; only
 // starting a new test needs a usable calibration, and that is restored from
 // the server on load rather than forgotten on every refresh.
+// /privacy is a real address (Google's sign-in consent screen links to it);
+// every other view lives in state, so leaving the page drops the path.
+const openedAtPrivacy = () => window.location.pathname.replace(/\/+$/, "") === "/privacy";
+const leavePrivacyPath = () => {
+  if (openedAtPrivacy()) window.history.replaceState(null, "", "/");
+};
+
 function PublicArea() {
-  const [authView, setAuthView] = useState("landing"); // landing | signin | signup | forgot | privacy
+  const [authView, setAuthView] = useState(() => (openedAtPrivacy() ? "privacy" : "landing")); // landing | signin | signup | forgot | privacy
   const [privacyBack, setPrivacyBack] = useState("landing");
   const showPrivacy = () => {
     setPrivacyBack(authView);
@@ -62,7 +69,7 @@ function PublicArea() {
         {authView === "forgot" && (
           <ForgotPassword onBackToSignin={() => setAuthView("signin")} onBackToHome={() => setAuthView("landing")} />
         )}
-        {authView === "privacy" && <Privacy onBack={() => setAuthView(privacyBack)} />}
+        {authView === "privacy" && <Privacy onBack={() => { leavePrivacyPath(); setAuthView(privacyBack); }} />}
         {authView === "landing" && <Landing onNavigate={() => setAuthView("signin")} onShowPrivacy={showPrivacy} />}
       </PageTransition>
     </div>
@@ -71,7 +78,7 @@ function PublicArea() {
 
 function AuthenticatedApp() {
   const { logout, token } = useAuth();
-  const [view, setView] = useState("home");
+  const [view, setView] = useState(() => (openedAtPrivacy() ? "privacy" : "home"));
   // { id, screenWidth, screenHeight } -- the screen it was recorded on, since
   // a live session refuses a calibration from a differently sized window.
   const [calibration, setCalibration] = useState(null);
@@ -132,6 +139,7 @@ function AuthenticatedApp() {
   };
 
   const navigateNow = async (target) => {
+    leavePrivacyPath();
     setOpenSessionId(null);
     if (target === "calibration") {
       const from = view === "calibration" ? "home" : view;
@@ -184,7 +192,7 @@ function AuthenticatedApp() {
   } else if (view === "account") {
     body = <Account onNavigate={navigate} />;
   } else if (view === "privacy") {
-    body = <Privacy onBack={() => navigate("account")} />;
+    body = <Privacy onBack={() => { leavePrivacyPath(); navigate("account"); }} />;
   } else if (view === "status") {
     body = <SystemStatus hasCalibration={calibrationStatus} onNavigate={navigate} />;
   } else if (view === "dashboard") {
